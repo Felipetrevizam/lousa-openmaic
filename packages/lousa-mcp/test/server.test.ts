@@ -49,12 +49,13 @@ const save = (id_aula: string, ordem: number, scene: object = EXAMPLES[ordem - 1
   call('salvar_cena', { id_aula, ordem, ...scene });
 
 describe('MCP server', () => {
-  it('offers exactly the seven tools', async () => {
+  it('offers exactly the eight tools', async () => {
     const { tools } = await mcp.listTools();
     expect(tools.map(({ name }) => name).sort()).toEqual([
       'criar_aula',
       'finalizar_aula',
       'ler_aula',
+      'ler_respostas',
       'obter_formato',
       'salvar_cena',
       'validar_aula',
@@ -73,6 +74,7 @@ describe('MCP server', () => {
     expect((await call('validar_aula', { id_aula: id })).body).toEqual({
       valida: true,
       cenas_gravadas: 3,
+      minutos_de_fala: expect.any(Number),
       faltam: [],
       problemas: [],
     });
@@ -101,7 +103,8 @@ describe('MCP server', () => {
     expect(app.documents.get(id)!.scenes).toEqual([]);
 
     const accepted = await save(id, 1);
-    expect(accepted.body).toEqual({ gravada: 1, faltam: [2, 3] });
+    expect(accepted.body).toMatchObject({ gravada: 1, faltam: [2, 3] });
+    expect(accepted.body.minutos_de_fala).toBeGreaterThan(0);
   });
 
   it('resumes an interrupted lesson without touching the finished scenes', async () => {
@@ -120,6 +123,20 @@ describe('MCP server', () => {
     await save(id, 3);
     expect(app.documents.get(id)!.scenes[0]).toEqual(finished);
     expect((await call('finalizar_aula', { id_aula: id })).failed).toBe(false);
+  });
+
+  it('lists what each lesson is missing, so an older interrupted one is found', async () => {
+    const interrupted = await create();
+    await save(interrupted, 1);
+    const finished = await create();
+    for (const order of [1, 2, 3]) await save(finished, order);
+    (app.documents.get(interrupted)!.stage as { createdAt?: number }).createdAt = 1000;
+    (app.documents.get(finished)!.stage as { createdAt?: number }).createdAt = 2000;
+    const { aulas } = (await call('ler_aula', {})).body;
+    expect(aulas).toMatchObject([
+      { id_aula: finished, faltam: [], criada_em: '1970-01-01T00:00:02.000Z' },
+      { id_aula: interrupted, faltam: [2, 3] },
+    ]);
   });
 
   it('replaces a scene in place when it is corrected', async () => {
@@ -209,6 +226,110 @@ describe('MCP server', () => {
   });
 });
 
+describe('lessons made from a material', () => {
+  it('asks for the origin of every planned scene', async () => {
+    const refused = await call('criar_aula', { ...LESSON, material: '/aulas/cap3.pdf' });
+    expect(refused.failed).toBe(true);
+    expect(refused.body.problemas).toMatchObject([{ campo: 'roteiro[2].origem' }]);
+    expect(app.documents.size).toBe(0);
+  });
+
+  it('remembers the material, so another session can reread it', async () => {
+    const roteiro = LESSON.roteiro.map((item) => ({ origem: 'complemento', ...item }));
+    const { body } = await call('criar_aula', { ...LESSON, roteiro, material: '/aulas/cap3.pdf' });
+    const lesson = (await call('ler_aula', { id_aula: body.id_aula })).body;
+    expect(lesson.pedido).toBe('Aula de graduação, 40 minutos\n\nMaterial: /aulas/cap3.pdf');
+  });
+
+  it('does not ask for a label when the lesson has no material', async () => {
+    const roteiro = LESSON.roteiro.map((item) => ({ ...item, origem: 'complemento' }));
+    const { body } = await call('criar_aula', { ...LESSON, roteiro });
+    expect((await save(body.id_aula, 1)).body.avisos).toBeUndefined();
+  });
+
+  it('warns when a scene does not show its origin', async () => {
+    const id = await create();
+    expect((await save(id, 1)).body.avisos).toBeUndefined();
+    const hidden = structuredClone(slideExample);
+    hidden.conteudo.canvas.elements = hidden.conteudo.canvas.elements.filter(
+      (element) => element.id !== 'origem',
+    );
+    expect((await save(id, 1, hidden)).body.avisos).toEqual([
+      expect.stringContaining('não mostra a origem "p. 3"'),
+    ]);
+  });
+});
+
+describe('ler_respostas', () => {
+  let id: string;
+  const attempt = (sceneId: string, records: (typeof app.attempts)[number]['records']) =>
+    app.attempts.push({
+      id: `quiz-attempt:${sceneId}:${app.attempts.length}`,
+      sceneId,
+      createdAt: new Date(Date.UTC(2026, 0, 1 + app.attempts.length)).toISOString(),
+      records,
+    });
+  const read = async () => (await call('ler_respostas', { id_aula: id })).body.quizzes[0];
+
+  beforeEach(async () => {
+    id = await create();
+    await save(id, 2);
+  });
+
+  it('puts each answer next to the key and the grading criteria', async () => {
+    const answers = { q1: 'A', q2: ['A'], q3: 'Porque é grande.' };
+    const results = [
+      { questionId: 'q1', correct: true, earned: 10 },
+      { questionId: 'q2', correct: false, earned: 0 },
+      // What the app records when no model is configured.
+      { questionId: 'q3', correct: null, earned: 5, aiComment: 'Grading service unavailable.' },
+    ];
+    attempt(`${id}-cena-2`, [
+      { phase: 'submitted', answers },
+      { phase: 'reviewed', answers, results },
+    ]);
+    const quiz = await read();
+    expect(quiz).toMatchObject({ ordem: 2, estado: 'enviado' });
+    expect(quiz.questoes).toMatchObject([
+      { id: 'q1', resposta: 'A', gabarito: ['A'], acertou: true },
+      { id: 'q2', resposta: ['A'], gabarito: ['A', 'C'], acertou: false },
+      {
+        id: 'q3',
+        resposta: 'Porque é grande.',
+        criterio: expect.stringContaining('massa maior'),
+        nota_no_app: 'não corrigida',
+      },
+    ]);
+  });
+
+  it('prefers the last sent attempt to the empty one a retry opens', async () => {
+    attempt(`${id}-cena-2`, [{ phase: 'submitted', answers: { q1: 'B' } }]);
+    attempt(`${id}-cena-2`, [{ phase: 'submitted', answers: { q1: 'C' } }]);
+    attempt(`${id}-cena-2`, [{ phase: 'draft', answers: {} }]);
+    expect(await read()).toMatchObject({
+      estado: 'enviado',
+      questoes: [{ resposta: 'C' }, {}, {}],
+    });
+  });
+
+  it('says when nothing was sent yet', async () => {
+    expect((await read()).estado).toBe('sem respostas');
+    attempt('outra-cena', [{ phase: 'submitted', answers: { q1: 'B' } }]);
+    expect((await read()).estado).toBe('sem respostas');
+    attempt(`${id}-cena-2`, [{ phase: 'draft', answers: { q1: 'B' } }]);
+    expect(await read()).toMatchObject({
+      estado: 'rascunho',
+      questoes: [{ resposta: 'B' }, {}, {}],
+    });
+  });
+
+  it('refuses a scene that is not a quiz', async () => {
+    const { failed, body } = await call('ler_respostas', { id_aula: id, ordem: 1 });
+    expect(failed).toBe(true);
+    expect(body.erro).toContain('não é um quiz');
+  });
+});
+
 describe('obter_formato', () => {
   it.each(['slide', 'quiz', 'interativa', 'acoes'])('keeps %s small', async (tipo) => {
     const { body } = await call('obter_formato', { tipo });
@@ -230,6 +351,8 @@ describe('obter_formato', () => {
       conteudo: slideExample.conteudo,
       acoes: actionsExample.acoes,
     });
-    expect({ failed, body }).toEqual({ failed: false, body: { gravada: 1, faltam: [2, 3] } });
+    expect(failed).toBe(false);
+    expect(body).toMatchObject({ gravada: 1, faltam: [2, 3] });
+    expect(body.avisos).toBeUndefined();
   });
 });

@@ -1,0 +1,9 @@
+{
+  "name": "lousa",
+  "displayName": "Lousa",
+  "version": "0.2.0",
+  "description": "Gera aulas interativas no OpenMAIC deste computador, responde dúvidas e corrige quizzes. Funciona com o Claude Code, sem chave de API.",
+  "author": { "name": "Lousa" },
+  "license": "MIT",
+  "keywords": ["aula", "ensino", "quiz", "openmaic"]
+}

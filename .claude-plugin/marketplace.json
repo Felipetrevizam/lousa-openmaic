@@ -1,0 +1,12 @@
+{
+  "name": "lousa",
+  "description": "Aulas interativas no OpenMAIC local, escritas na sua própria sessão do Claude Code",
+  "owner": { "name": "Lousa" },
+  "plugins": [
+    {
+      "name": "lousa",
+      "source": "./plugins/lousa",
+      "description": "Gera aulas interativas a partir de um material, responde dúvidas e corrige quizzes, sem chave de API"
+    }
+  ]
+}

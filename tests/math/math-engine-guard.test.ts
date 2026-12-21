@@ -51,6 +51,16 @@ const ALLOWLIST: Record<string, { kind: 'render-calls' | 'reviewed'; reason: str
     kind: 'render-calls',
     reason: 'imported inline formulas',
   },
+  'packages/lousa-mcp/src/prepare.ts': {
+    kind: 'render-calls',
+    reason: 'latex elements of lessons saved through the local MCP server',
+  },
+  'plugins/lousa/server/lousa-mcp.mjs': {
+    kind: 'reviewed',
+    reason:
+      'generated bundle of packages/lousa-mcp, whose sources are checked here; its ' +
+      'bundle.test.ts fails when the two differ',
+  },
   'lib/markdown/safe-math-plugin.ts': {
     kind: 'reviewed',
     reason:

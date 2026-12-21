@@ -3,7 +3,8 @@
  * own types. Nothing here describes a scene: this module only loads that
  * schema, makes its unions report the right branch, and phrases the errors.
  */
-import { createRequire } from 'node:module';
+import sceneSchemaJson from '@openmaic/dsl/schema/scene.schema.json' with { type: 'json' };
+import stageSchemaJson from '@openmaic/dsl/schema/stage.schema.json' with { type: 'json' };
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 
 export type JsonSchema = Record<string, unknown>;
@@ -16,9 +17,9 @@ export interface Problem {
   recebido?: string;
 }
 
-const require = createRequire(import.meta.url);
-const sceneSchema = require('@openmaic/dsl/schema/scene.schema.json') as JsonSchema;
-const stageSchema = require('@openmaic/dsl/schema/stage.schema.json') as JsonSchema;
+// Static imports, so the plugin's bundle carries the schemas with it.
+const sceneSchema: JsonSchema = sceneSchemaJson;
+const stageSchema: JsonSchema = stageSchemaJson;
 
 const DEFINITION_PREFIX = '#/definitions/';
 

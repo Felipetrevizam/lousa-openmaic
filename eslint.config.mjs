@@ -42,6 +42,7 @@ const eslintConfig = defineConfig([
     'packages/@openmaic/*/dist/**',
     'packages/@openmaic/*/node_modules/**',
     'packages/lousa-mcp/dist/**',
+    'plugins/lousa/server/**',
     'packages/@openmaic/importer/src1/**',
     // Generated importer bundle copied into public/ by the sync script (postinstall):
     'public/vendor/**',

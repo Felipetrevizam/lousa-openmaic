@@ -1,6 +1,18 @@
 import { randomBytes } from 'node:crypto';
-import { validateStage, type GeneratedAgentConfig, type Stage } from '@openmaic/dsl';
-import { AppError, type LessonDocument, type OpenMaicClient, type OutlineItem } from './client.js';
+import {
+  validateStage,
+  type GeneratedAgentConfig,
+  type QuizQuestion,
+  type Stage,
+} from '@openmaic/dsl';
+import {
+  AppError,
+  type LessonDocument,
+  type OpenMaicClient,
+  type OutlineItem,
+  type QuizAttempt,
+  type StoredScene,
+} from './client.js';
 import { checkScene, prepareScene, type SupportedSceneType } from './prepare.js';
 import { dedupe, fieldPath, stageSchemaProblems, type Problem } from './schema.js';
 
@@ -15,6 +27,7 @@ export interface CreateLessonInput {
   idioma: string;
   pedido: string;
   descricao?: string;
+  material?: string;
   personagens: { id: string; nome: string; papel: Role; personalidade: string; avatar?: string }[];
   roteiro: {
     tipo: SceneKind;
@@ -138,6 +151,21 @@ function missingOrders(document: LessonDocument): number[] {
     .filter((order) => !saved.has(order));
 }
 
+const WORDS_PER_MINUTE = 130;
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** How long the narration lasts, so the promised length can be checked. */
+function speechMinutes(scenes: { actions?: readonly { type: string }[] }[]): number {
+  let words = 0;
+  for (const action of scenes.flatMap((scene) => scene.actions ?? [])) {
+    if (action.type !== 'speech') continue;
+    for (const part of wordSegmenter.segment((action as { text?: string }).text ?? '')) {
+      if (part.isWordLike) words += 1;
+    }
+  }
+  return Math.round((words / WORDS_PER_MINUTE) * 10) / 10;
+}
+
 /** The words on a scene, for a summary that does not carry its whole JSON. */
 function sceneText(content: Record<string, unknown>): string {
   const canvas = content.canvas as { elements?: Record<string, unknown>[] } | undefined;
@@ -148,6 +176,10 @@ function sceneText(content: Record<string, unknown>): string {
         element.content ??
           (element.text as { content?: string } | undefined)?.content ??
           element.latex ??
+          (element.data as { text?: string }[][] | undefined)
+            ?.flat?.()
+            .map((cell) => cell.text)
+            .join(' ; ') ??
           '',
       ),
     ) ??
@@ -218,6 +250,19 @@ export class LessonTools {
   }
 
   async createLesson(input: CreateLessonInput) {
+    const withoutSource = input.material
+      ? input.roteiro.flatMap((item, index) => (item.origem ? [] : [index]))
+      : [];
+    if (withoutSource.length > 0) {
+      throw new LessonError(
+        'Roteiro sem origem. Nada foi gravado.',
+        withoutSource.map((index) => ({
+          campo: `roteiro[${index}].origem`,
+          problema: 'a aula usa um material, mas a cena não diz de onde vem',
+          esperado: 'página ou seção do material, ex.: "p. 3", ou "complemento"',
+        })),
+      );
+    }
     const now = Date.now();
     const id = `stage-${randomBytes(9).toString('base64url')}`;
     const stage: LessonDocument['stage'] = {
@@ -240,14 +285,20 @@ export class LessonTools {
       keyPoints: item.pontos_chave,
       order: index + 1,
       ...(item.tipo === 'interativa' ? { widgetType: item.tipo_interativo ?? 'simulation' } : {}),
-      ...(item.origem ? { origem: item.origem } : {}),
+      // Without a material the whole lesson is the author's own: nothing to label.
+      ...(item.origem && (input.material || item.origem !== 'complemento')
+        ? { origem: item.origem }
+        : {}),
     }));
     await this.client.putLesson({
       stage,
       scenes: [],
       outline: {
         outlines,
-        requirement: input.pedido,
+        // Kept with the request so another session can reread the material.
+        requirement: input.material
+          ? `${input.pedido}\n\nMaterial: ${input.material}`
+          : input.pedido,
         generationComplete: false,
         createdAt: now,
         updatedAt: now,
@@ -306,9 +357,15 @@ export class LessonTools {
         warnings,
       );
     }
+    if (item?.origem && type !== 'quiz' && !shows(scene.content, item.origem)) {
+      warnings.push(
+        `A cena não mostra a origem ${JSON.stringify(item.origem)}. Escreva-a em um texto visível.`,
+      );
+    }
     await this.client.putScene(scene);
     return {
       gravada: input.ordem,
+      minutos_de_fala: speechMinutes([scene]),
       ...(warnings.length > 0 ? { avisos: warnings } : {}),
       faltam: missingOrders(document).filter((order) => order !== input.ordem),
     };
@@ -348,6 +405,7 @@ export class LessonTools {
     return {
       valida: valid,
       cenas_gravadas: document.scenes.length,
+      minutos_de_fala: speechMinutes(document.scenes),
       faltam: missing,
       problemas: problems,
     };
@@ -368,10 +426,46 @@ export class LessonTools {
     return { link: this.client.lessonUrl(id), cenas: document.scenes.length };
   }
 
+  async readAnswers(id: string, order?: number) {
+    const document = await this.client.getLesson(id);
+    const quizzes = document.scenes
+      .filter((scene) => scene.type === 'quiz' && (order === undefined || scene.order === order))
+      .sort((a, b) => a.order - b.order);
+    if (quizzes.length === 0) {
+      throw new LessonError(
+        order === undefined ? 'A aula não tem quiz gravado.' : `A cena ${order} não é um quiz.`,
+      );
+    }
+    return {
+      id_aula: id,
+      titulo: document.stage.name,
+      quizzes: await Promise.all(
+        quizzes.map(async (scene) =>
+          quizReport(scene, await this.client.listQuizAttempts(id, scene.id)),
+        ),
+      ),
+    };
+  }
+
   async readLesson(id?: string, order?: number) {
     if (!id) {
       const lessons = await this.client.listLessons();
-      return { aulas: lessons.map(({ id: id_aula, name }) => ({ id_aula, titulo: name })) };
+      // The list endpoint does not know the outline, and its updatedAt does not
+      // move when a scene is saved, so what is missing comes from each lesson.
+      const aulas = await Promise.all(
+        lessons
+          .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+          .map(async ({ id: id_aula, name, createdAt }) => ({
+            id_aula,
+            titulo: name,
+            ...(createdAt ? { criada_em: new Date(createdAt).toISOString() } : {}),
+            ...(await this.client.getLesson(id_aula).then(
+              (document) => ({ faltam: missingOrders(document) }),
+              () => ({ aviso: 'não foi possível ler esta aula' }),
+            )),
+          })),
+      );
+      return { aulas };
     }
     const document = await this.client.getLesson(id);
     const outlines = outlinesOf(document);
@@ -422,6 +516,59 @@ export class LessonTools {
       faltam: missingOrders(document),
     };
   }
+}
+
+/** Whether a scene displays the text, whatever the case or line breaks. */
+function shows(content: Record<string, unknown>, text: string): boolean {
+  const plain = (value: string) => value.replace(/\s+/g, ' ').toLowerCase();
+  const visible = typeof content.html === 'string' ? content.html : sceneText(content);
+  return plain(visible).includes(plain(text));
+}
+
+const PHASES: Record<QuizAttempt['phase'], string> = {
+  draft: 'rascunho',
+  submitted: 'enviado',
+  reviewed: 'enviado',
+};
+
+/**
+ * What the learner answered, next to what the quiz expects. "Try again" opens
+ * a new empty attempt, so the latest one that was sent takes precedence.
+ */
+function quizReport(scene: StoredScene, attempts: QuizAttempt[]) {
+  const attempt =
+    attempts.findLast(({ phase }) => phase !== 'draft') ??
+    attempts.findLast(({ answers }) => Object.keys(answers).length > 0);
+  const questions = scene.content.questions as QuizQuestion[];
+  return {
+    ordem: scene.order,
+    titulo: scene.title,
+    estado: attempt ? PHASES[attempt.phase] : 'sem respostas',
+    questoes: questions.map((question) => {
+      const open = question.type === 'short_answer';
+      const result = attempt?.results?.find(({ questionId }) => questionId === question.id);
+      return {
+        id: question.id,
+        tipo: question.type,
+        pergunta: question.question,
+        pontos: question.points ?? 1,
+        resposta: attempt?.answers[question.id] ?? null,
+        ...(open
+          ? {
+              criterio: question.commentPrompt,
+              // Without a model the app gives half the points and leaves
+              // `correct` empty, which is not a grade.
+              nota_no_app: result && result.correct !== null ? result.earned : 'não corrigida',
+            }
+          : {
+              opcoes: question.options,
+              gabarito: question.answer,
+              ...(result ? { acertou: result.correct } : {}),
+            }),
+        explicacao: question.analysis,
+      };
+    }),
+  };
 }
 
 function outlineSummary(item: OutlineItem) {

@@ -40,7 +40,14 @@ export interface LessonDocument {
 export interface LessonSummary {
   id: string;
   name: string;
-  updatedAt?: number;
+  createdAt?: number;
+}
+
+/** One try at a quiz, as the app records it while the learner answers. */
+export interface QuizAttempt {
+  phase: 'draft' | 'submitted' | 'reviewed';
+  answers: Record<string, string | string[]>;
+  results?: { questionId: string; correct: boolean | null; earned: number; aiComment?: string }[];
 }
 
 /** A failure talking to the app, already phrased for the person reading it. */
@@ -95,6 +102,30 @@ export class OpenMaicClient {
 
   async markComplete(id: string): Promise<void> {
     await this.request('POST', `/api/stages/${encodeURIComponent(id)}/generation-complete`);
+  }
+
+  /** The local learner's attempts at one quiz scene, oldest first. */
+  async listQuizAttempts(id: string, sceneId: string): Promise<QuizAttempt[]> {
+    const runtime = '/api/persistence/runtime';
+    const { learnerKey } = (await this.request('GET', '/api/persistence/learner-key')) as {
+      learnerKey: string;
+    };
+    const sessions = (await this.request(
+      'GET',
+      `${runtime}/stages/${encodeURIComponent(id)}/learners/${encodeURIComponent(learnerKey)}/sessions`,
+    )) as { id: string; kind: string; createdAt: string }[];
+    const attempts: QuizAttempt[] = [];
+    for (const session of sessions
+      .filter(({ kind }) => kind === 'quizAttempt')
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+      const records = (await this.request(
+        'GET',
+        `${runtime}/sessions/${encodeURIComponent(session.id)}/records?sceneId=${encodeURIComponent(sceneId)}`,
+      )) as { seq: number; payload: QuizAttempt }[];
+      const last = records.sort((a, b) => a.seq - b.seq).at(-1);
+      if (last) attempts.push(last.payload);
+    }
+    return attempts;
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {

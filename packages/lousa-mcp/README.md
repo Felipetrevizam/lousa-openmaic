@@ -2,7 +2,7 @@
 
 Servidor MCP local que recebe uma aula escrita no Claude Code, valida cada cena e grava no OpenMAIC deste computador. Ele nunca chama um modelo de linguagem e não lê nenhuma credencial.
 
-Os scripts de instalação e as skills vêm nas próximas etapas do fork. Este pacote é só o servidor.
+As skills que usam estas ferramentas estão no plugin [`plugins/lousa`](../../plugins/lousa). Este pacote é só o servidor.
 
 ## Ferramentas
 
@@ -15,6 +15,7 @@ Os scripts de instalação e as skills vêm nas próximas etapas do fork. Este p
 | `validar_aula` | Verifica a aula inteira e lista o que falta |
 | `finalizar_aula` | Marca a aula como concluída e devolve o link |
 | `ler_aula` | Lista as aulas, resume uma aula ou devolve uma cena completa |
+| `ler_respostas` | Devolve as respostas da pessoa nos quizzes, com gabarito e critério de correção |
 
 Uma cena recusada não é gravada. A resposta diz o campo, o problema e o valor esperado:
 
@@ -43,6 +44,8 @@ Uma cena recusada não é gravada. A resposta diz o campo, o problema e o valor 
 
 O endereço padrão é `http://127.0.0.1:3000`. Para mudar a porta, defina `LOUSA_URL`.
 
+O plugin já inclui e inicia o servidor. Para usá-lo sem o plugin:
+
 ```bash
 pnpm --filter lousa-mcp build
 ```
@@ -52,6 +55,12 @@ claude mcp add lousa -- node "$PWD/packages/lousa-mcp/dist/index.js"
 ```
 
 ## Desenvolvimento
+
+Depois de mudar o servidor, atualize a cópia que vai no plugin. Um teste falha se ela ficar desatualizada.
+
+```bash
+pnpm --filter lousa-mcp bundle
+```
 
 ```bash
 pnpm --filter lousa-mcp test

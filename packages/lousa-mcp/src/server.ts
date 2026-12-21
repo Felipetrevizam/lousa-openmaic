@@ -5,7 +5,7 @@ import { AppError, type OpenMaicClient } from './client.js';
 import { FORMATS, getFormat } from './formats.js';
 import { LessonError, LessonTools, ROLES, SCENE_KINDS } from './tools.js';
 
-export const SERVER_VERSION = '0.1.0';
+export const SERVER_VERSION = '0.2.0';
 
 const lessonId = z
   .string()
@@ -96,6 +96,10 @@ export function createServer(client: OpenMaicClient): McpServer {
         idioma: text('Idioma da aula, ex.: pt-BR', 40),
         pedido: text('O que a pessoa pediu, incluindo nível e duração'),
         descricao: text('Resumo de uma frase', 500).optional(),
+        material: text(
+          'Caminho ou nome do material usado. Com ele, toda cena do roteiro precisa de origem',
+          1000,
+        ).optional(),
         personagens: z
           .array(
             z.object({
@@ -191,11 +195,23 @@ export function createServer(client: OpenMaicClient): McpServer {
     {
       title: 'Ler aula',
       description:
-        'Sem parâmetros, lista as aulas. Com id_aula, resume a aula e diz quais cenas faltam. Com ordem, devolve uma cena completa, no formato aceito por salvar_cena.',
+        'Sem parâmetros, lista as aulas, da criada por último para a mais antiga, com as cenas que faltam em cada uma. Com id_aula, resume a aula e diz quais cenas faltam. Com ordem, devolve uma cena completa, no formato aceito por salvar_cena.',
       inputSchema: { id_aula: lessonId.optional(), ordem: sceneOrder.optional() },
       annotations: readOnly,
     },
     ({ id_aula, ordem }) => run(() => tools.readLesson(id_aula, ordem)),
+  );
+
+  server.registerTool(
+    'ler_respostas',
+    {
+      title: 'Ler respostas do quiz',
+      description:
+        'Devolve o que a pessoa respondeu nos quizzes de uma aula, com gabarito e critério de correção. Com ordem, só um quiz. Não altera nada.',
+      inputSchema: { id_aula: lessonId, ordem: sceneOrder.optional() },
+      annotations: readOnly,
+    },
+    ({ id_aula, ordem }) => run(() => tools.readAnswers(id_aula, ordem)),
   );
 
   return server;
