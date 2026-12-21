@@ -48,6 +48,12 @@ export interface SpeechAction extends ActionBase {
   type: 'speech';
   text: string;
   /**
+   * The roster agent who says this line, matching a `GeneratedAgentConfig.id`
+   * on the stage. Lets a lesson carry a pre-written dialogue between
+   * characters. Absent means the teacher narrates.
+   */
+  agentId?: string;
+  /**
    * An asset reference for narration audio. Documents converted by the app-side
    * reference converter (#1007 part 2, step c) hold allocated asset ids here.
    * Unconverted legacy documents may still carry TTS-derived ids until they are

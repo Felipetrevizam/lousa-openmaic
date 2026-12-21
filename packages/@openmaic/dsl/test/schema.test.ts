@@ -102,6 +102,11 @@ describe('generated JSON Schema — Action', () => {
   it('rejects an action missing its required discriminated fields', () => {
     expect(v({ id: 'a', type: 'spotlight' /* missing elementId */ })).toBe(false);
   });
+  it('accepts a speech line with and without the agent who says it', () => {
+    expect(v({ id: 'a', type: 'speech', text: 'hi' })).toBe(true);
+    expect(v({ id: 'a', type: 'speech', text: 'hi', agentId: 'student-1' })).toBe(true);
+    expect(v({ id: 'a', type: 'speech', text: 'hi', agentId: 1 })).toBe(false);
+  });
 });
 
 describe('generated JSON Schema — SerializedScene', () => {

@@ -9,6 +9,7 @@ export type {
 export {
   extractInteractiveElements,
   extractWidgetConfig,
+  findQuizOptionsContractFailure,
   generateSceneActions,
   generateSceneContent,
   generateWidgetContent,
@@ -38,6 +39,8 @@ export {
 export type { GenerationRetryEvent, GenerationRetryOptions } from './generation-retry.js';
 export { parseActionsFromStructuredOutput } from './action-parser.js';
 export { postProcessInteractiveHtml } from './interactive-post-processor.js';
+export { findInteractiveScriptSyntaxFailure } from './interactive-script-validator.js';
+export type { InteractiveScriptSyntaxFailure } from './interactive-script-validator.js';
 export { generatePBLV2ProjectSingleCall } from './pbl/planner-single-call.js';
 export type { PlannerSingleCallFn } from './pbl/planner-single-call.js';
 export type { PBLPlannerV2Input, PriorQuizResult } from './pbl/types.js';

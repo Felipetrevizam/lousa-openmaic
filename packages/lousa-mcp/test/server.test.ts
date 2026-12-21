@@ -1,0 +1,235 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { actionsExample, interactiveExample, quizExample, slideExample } from '../src/examples.js';
+import { createServer } from '../src/server.js';
+import { BASE_URL, fakeApp } from './fake-app.js';
+
+const LESSON = {
+  titulo: 'Leis de Newton',
+  idioma: 'pt-BR',
+  pedido: 'Aula de graduação, 40 minutos',
+  personagens: [
+    { id: 'professor', nome: 'Helena', papel: 'professor', personalidade: 'Clara e paciente' },
+    { id: 'aluno', nome: 'Caio', papel: 'aluno', personalidade: 'Curioso' },
+  ],
+  roteiro: [
+    { tipo: 'slide', titulo: 'Força', descricao: 'd', pontos_chave: ['k'], origem: 'p. 3' },
+    { tipo: 'quiz', titulo: 'Quiz', descricao: 'd', pontos_chave: ['k'], origem: 'p. 4' },
+    { tipo: 'interativa', titulo: 'Simulação', descricao: 'd', pontos_chave: ['k'] },
+  ],
+};
+const EXAMPLES = [slideExample, quizExample, interactiveExample];
+
+let app: ReturnType<typeof fakeApp>;
+let mcp: Client;
+
+beforeEach(async () => {
+  app = fakeApp();
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  mcp = new Client({ name: 'test', version: '1' });
+  await Promise.all([createServer(app.client).connect(serverSide), mcp.connect(clientSide)]);
+});
+
+async function call(name: string, args: Record<string, unknown> = {}) {
+  const result = await mcp.callTool({ name, arguments: args });
+  const [first] = result.content as { text: string }[];
+  let body: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  try {
+    body = JSON.parse(first!.text);
+  } catch {
+    // The SDK reports a malformed argument as plain text.
+    body = { erro: first!.text };
+  }
+  return { failed: result.isError === true, body };
+}
+
+const create = async () => (await call('criar_aula', LESSON)).body.id_aula as string;
+const save = (id_aula: string, ordem: number, scene: object = EXAMPLES[ordem - 1]!) =>
+  call('salvar_cena', { id_aula, ordem, ...scene });
+
+describe('MCP server', () => {
+  it('offers exactly the seven tools', async () => {
+    const { tools } = await mcp.listTools();
+    expect(tools.map(({ name }) => name).sort()).toEqual([
+      'criar_aula',
+      'finalizar_aula',
+      'ler_aula',
+      'obter_formato',
+      'salvar_cena',
+      'validar_aula',
+      'verificar_ambiente',
+    ]);
+  });
+
+  it('takes a lesson from outline to link, talking only to this computer', async () => {
+    expect((await call('verificar_ambiente')).body).toMatchObject({
+      no_ar: true,
+      versao: '1.7.0',
+      pode_gravar: true,
+    });
+    const id = await create();
+    for (const ordem of [1, 2, 3]) expect((await save(id, ordem)).failed).toBe(false);
+    expect((await call('validar_aula', { id_aula: id })).body).toEqual({
+      valida: true,
+      cenas_gravadas: 3,
+      faltam: [],
+      problemas: [],
+    });
+    expect((await call('finalizar_aula', { id_aula: id })).body).toEqual({
+      link: `${BASE_URL}/classroom/${id}`,
+      cenas: 3,
+    });
+    expect(app.completed).toEqual(new Set([id]));
+    expect(app.requests.every(({ url }) => url.startsWith(`${BASE_URL}/api/`))).toBe(true);
+  });
+
+  it('refuses an invalid scene without saving it, then accepts the correction', async () => {
+    const id = await create();
+    const bad = structuredClone(slideExample);
+    (bad.conteudo.canvas.elements[0] as { left: unknown }).left = 'sessenta';
+    const refused = await save(id, 1, bad);
+    expect(refused.failed).toBe(true);
+    expect(refused.body.problemas).toEqual([
+      {
+        campo: 'conteudo.canvas.elements[0].left',
+        problema: 'valor do tipo errado ou fora da lista permitida',
+        esperado: 'número',
+        recebido: '"sessenta"',
+      },
+    ]);
+    expect(app.documents.get(id)!.scenes).toEqual([]);
+
+    const accepted = await save(id, 1);
+    expect(accepted.body).toEqual({ gravada: 1, faltam: [2, 3] });
+  });
+
+  it('resumes an interrupted lesson without touching the finished scenes', async () => {
+    const id = await create();
+    await save(id, 1);
+    const finished = structuredClone(app.documents.get(id)!.scenes[0]);
+
+    expect((await call('finalizar_aula', { id_aula: id })).body.erro).toMatch(
+      /faltam as cenas 2, 3/,
+    );
+    const summary = (await call('ler_aula', { id_aula: id })).body;
+    expect(summary.faltam).toEqual([2, 3]);
+    expect(summary.cenas[1]).toMatchObject({ gravada: false, origem: 'p. 4' });
+
+    await save(id, 2);
+    await save(id, 3);
+    expect(app.documents.get(id)!.scenes[0]).toEqual(finished);
+    expect((await call('finalizar_aula', { id_aula: id })).failed).toBe(false);
+  });
+
+  it('replaces a scene in place when it is corrected', async () => {
+    const id = await create();
+    await save(id, 1);
+    const [first] = app.documents.get(id)!.scenes;
+    await call('salvar_cena', { id_aula: id, ordem: 1, titulo: 'Novo', ...slideExample });
+    const { scenes } = app.documents.get(id)!;
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]).toMatchObject({ id: first!.id, title: 'Novo', createdAt: first!.createdAt });
+  });
+
+  it('reads a scene back in the format salvar_cena accepts', async () => {
+    const id = await create();
+    for (const ordem of [1, 2, 3]) {
+      await save(id, ordem);
+      const before = structuredClone(app.documents.get(id)!.scenes.find((s) => s.order === ordem)!);
+      const { conteudo, acoes } = (await call('ler_aula', { id_aula: id, ordem })).body;
+      expect(JSON.stringify(conteudo)).not.toContain('katex-html');
+      expect((await save(id, ordem, { conteudo, acoes })).failed).toBe(false);
+      const after = app.documents.get(id)!.scenes.find((s) => s.order === ordem)!;
+      expect({ ...after, updatedAt: 0 }).toEqual({ ...before, updatedAt: 0 });
+    }
+  });
+
+  it('keeps what the app stored beside and inside a scene when it is corrected', async () => {
+    const id = await create();
+    for (const ordem of [1, 2, 3]) await save(id, ordem);
+    const [stored] = app.documents.get(id)!.scenes;
+    const extras = {
+      outlineId: 'roteiro_1',
+      multiAgent: { enabled: true, agentIds: ['aluno'] },
+      whiteboards: [],
+    };
+    Object.assign(stored!, extras);
+    const canvas = stored!.content.canvas as { elements: object[] };
+    canvas.elements.push({
+      ...{ id: 'foto', type: 'image', src: 'ast_k3j2h1', fixedRatio: true },
+      ...{ left: 0, top: 0, width: 50, height: 50, rotate: 0 },
+    });
+
+    expect((await call('validar_aula', { id_aula: id })).body.problemas).toEqual([]);
+    const { conteudo, acoes } = (await call('ler_aula', { id_aula: id, ordem: 1 })).body;
+    expect((await save(id, 1, { conteudo, acoes })).failed).toBe(false);
+    const saved = app.documents.get(id)!.scenes.find(({ order }) => order === 1);
+    expect(saved).toMatchObject(extras);
+    expect((await call('finalizar_aula', { id_aula: id })).failed).toBe(false);
+  });
+
+  it('refuses a scene outside the outline and a project scene', async () => {
+    const id = await create();
+    expect((await save(id, 9, slideExample)).body.problemas[0]).toMatchObject({
+      campo: 'ordem',
+      esperado: 'um de 1, 2, 3',
+    });
+    app.documents.get(id)!.outline!.outlines[0]!.type = 'pbl';
+    expect((await save(id, 1)).body.erro).toMatch(/depende de um modelo/);
+  });
+
+  it('finds damage in a lesson that was already saved', async () => {
+    const id = await create();
+    for (const ordem of [1, 2, 3]) await save(id, ordem);
+    (app.documents.get(id)!.scenes[1]!.content as { questions: object[] }).questions = [{}];
+    const { body } = await call('validar_aula', { id_aula: id });
+    expect(body.valida).toBe(false);
+    expect(body.problemas[0].campo).toMatch(/^cena 2: conteudo\.questions\[0\]/);
+  });
+
+  it.each([
+    ['no teacher', { personagens: [LESSON.personagens[1]] }, /sem professor|inválidos/],
+    [
+      'repeated characters',
+      { personagens: [LESSON.personagens[0], LESSON.personagens[0]] },
+      /inválidos/,
+    ],
+    ['an empty outline', { roteiro: [] }, /roteiro/],
+  ])('refuses to create a lesson with %s', async (_name, change, message) => {
+    const { failed, body } = await call('criar_aula', { ...LESSON, ...change });
+    expect(failed).toBe(true);
+    expect(body.erro).toMatch(message);
+    expect(app.documents.size).toBe(0);
+  });
+
+  it('refuses an id that could change the request path', async () => {
+    expect((await call('ler_aula', { id_aula: '../stages' })).failed).toBe(true);
+    expect(app.requests).toEqual([]);
+  });
+});
+
+describe('obter_formato', () => {
+  it.each(['slide', 'quiz', 'interativa', 'acoes'])('keeps %s small', async (tipo) => {
+    const { body } = await call('obter_formato', { tipo });
+    expect(body.exemplo).toBeDefined();
+    expect(JSON.stringify(body).length).toBeLessThan(16_000);
+  });
+
+  it('gives one specific element or action on request', async () => {
+    const table = await call('obter_formato', { tipo: 'slide', detalhe: 'table' });
+    expect(Object.keys(table.body.esquema)).toContain('PPTTableElement');
+    const unknown = await call('obter_formato', { tipo: 'slide', detalhe: 'mapa' });
+    expect(unknown.failed).toBe(true);
+    expect(unknown.body.erro).toContain('table');
+  });
+
+  it('gives an actions example that is valid on a slide', async () => {
+    const id = await create();
+    const { failed, body } = await save(id, 1, {
+      conteudo: slideExample.conteudo,
+      acoes: actionsExample.acoes,
+    });
+    expect({ failed, body }).toEqual({ failed: false, body: { gravada: 1, faltam: [2, 3] } });
+  });
+});
