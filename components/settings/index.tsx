@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { Button } from '@/components/ui/button';
 import { X, Settings, Boxes, CreditCard, GraduationCap, Sparkles, BarChart3 } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { useAgentRuntimeAvailable } from '@/lib/hooks/use-agent-runtime-available';
 import { settingsSections } from '@/lib/model-settings/shape';
 import { useModelSettingsView } from '@/lib/model-settings/use-model-settings';
@@ -83,16 +84,19 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
   const serviceTabs = sections
     ? SERVICE_TABS.filter((tab) => sections.modelServices.includes(TAB_CAPABILITY[tab]))
     : SERVICE_TABS;
+  const noApiMode = useNoApiMode();
   const listed = (id: SettingsSection) =>
-    id === 'sandbox'
-      ? sandboxSettingsAvailable
-      : id === 'skills'
-        ? skillsAvailable
-        : id === 'token-plan'
-          ? !sections || sections.tokenPlan
-          : id === 'model-services'
-            ? serviceTabs.length > 0
-            : true;
+    noApiMode
+      ? id === 'general'
+      : id === 'sandbox'
+        ? sandboxSettingsAvailable
+        : id === 'skills'
+          ? skillsAvailable
+          : id === 'token-plan'
+            ? !sections || sections.tokenPlan
+            : id === 'model-services'
+              ? serviceTabs.length > 0
+              : true;
   const nav = NAV.filter(({ id }) => listed(id));
   // A section that is not listed (asked for, or the default) lands on the first one.
   const activeSection = listed(requestedSection) ? requestedSection : nav[0].id;

@@ -303,7 +303,11 @@ function preparePblContent(content: PBLContent): PBLContent {
  */
 /** A replayed action as the standalone manifest carries it. */
 export type StandaloneAction =
-  | (Omit<SpeechAction, 'audioId'> & { audioRef?: string })
+  | (Omit<SpeechAction, 'audioId' | 'agentId'> & {
+      audioRef?: string;
+      /** Name of the student who speaks the line; absent for the teacher. */
+      speaker?: string;
+    })
   | SpotlightAction
   | LaserAction
   | PlayVideoAction
@@ -330,7 +334,8 @@ const REPLAYED_ACTION_TYPES = new Set<string>([
  * reduced to the fields it reads:
  *
  * - speech keeps its text, and its `audioRef` only when those bytes ship
- *   (otherwise the player paces it with the reading timer);
+ *   (otherwise the player paces it with the reading timer), plus the name of
+ *   the student who speaks it;
  * - discussion keeps its topic only; the agent binding and prompt drive a
  *   live AI discussion the file cannot hold;
  * - effects, video and widget actions keep their targets.
@@ -339,6 +344,7 @@ export function prepareStandaloneActions(
   actions: readonly ManifestAction[] | undefined,
   shippedAudio: ReadonlySet<string> | undefined,
   resolver?: Pick<MediaResolver, 'usePlaybackMedia'>,
+  agents: ClassroomManifest['agents'] = [],
 ): ManifestAction[] {
   const prepared: StandaloneAction[] = [];
   for (const entry of actions ?? []) {
@@ -352,11 +358,14 @@ export function prepareStandaloneActions(
         const audioRef =
           action.audioRef && shippedAudio?.has(action.audioRef) ? action.audioRef : undefined;
         if (audioRef) resolver?.usePlaybackMedia(audioRef);
+        const agent = entry.agentIndex !== undefined ? agents?.[entry.agentIndex] : undefined;
+        const speaker = agent && agent.role !== 'teacher' ? agent.name : undefined;
         prepared.push({
           ...base,
           type: 'speech',
           text: typeof action.text === 'string' ? action.text : '',
           ...(audioRef ? { audioRef } : {}),
+          ...(speaker ? { speaker } : {}),
         });
         break;
       }
@@ -452,8 +461,9 @@ function prepareScene(
   media: StandaloneMediaResolution,
   resolver: MediaResolver,
   mediaId: string,
+  agents: ClassroomManifest['agents'],
 ): ManifestScene {
-  const actions = prepareStandaloneActions(scene.actions, media.playback?.audio, resolver);
+  const actions = prepareStandaloneActions(scene.actions, media.playback?.audio, resolver, agents);
   const rest: ManifestScene = {
     type: scene.type,
     title: scene.title,
@@ -520,7 +530,7 @@ export function prepareStandaloneManifest(
     usePlaybackMedia: (path) => playbackMedia.add(path),
   };
   const scenes = orderManifestScenes(manifest.scenes).map((scene, index) =>
-    prepareScene(scene, media, resolver, `standalone-${index}`),
+    prepareScene(scene, media, resolver, `standalone-${index}`, manifest.agents),
   );
   const { videoManifest: _videoManifest, ...stage } = manifest.stage;
   return {

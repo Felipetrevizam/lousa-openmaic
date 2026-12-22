@@ -65,6 +65,6 @@ Não diga que viu a aula na tela: você validou o conteúdo, não a aparência.
 
 ## Continuar ou corrigir
 
-1. Use `ler_aula` sem parâmetros para achar a aula e com `id_aula` para ver o que existe. Na lista, `faltam` mostra as cenas que faltam em cada aula: para continuar, é a que tem cenas ali. Não leia as outras. Se mais de uma servir, pergunte qual é; se nenhuma tiver cenas faltando, diga isso.
+1. Use `ler_aula` sem parâmetros para achar a aula e com `id_aula` para ver o que existe. Na lista, `faltam` mostra as cenas que faltam em cada aula: para continuar, é a que tem cenas ali. Se a pessoa colou um link, o id é o que vem depois de `/classroom/`. Não leia as outras. Se mais de uma servir, pergunte qual é; se nenhuma tiver cenas faltando, diga isso.
 2. **Continuar:** o campo `faltam` lista as cenas que faltam. O roteiro já foi aprovado: não crie outra aula nem regrave cenas prontas. O caminho do material está no fim de `pedido`; releia as páginas de origem das cenas que faltam. Siga da etapa 3.2.
 3. **Corrigir uma cena:** leia a cena com `ordem` e a referência do tipo dela (`slide.md`, `quiz.md` ou `interativa.md`; `falas.md` se mexer nas falas), mude só o que foi pedido, mantenha os `id` e grave com `salvar_cena`. Peça para a pessoa recarregar a página.

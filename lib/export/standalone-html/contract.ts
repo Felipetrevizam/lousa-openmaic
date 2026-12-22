@@ -131,4 +131,12 @@ export interface StandalonePlayerConfig {
    * workflow. Omitted when the exporting host provides none.
    */
   classroomUrl?: string;
+  /**
+   * Speak lines that ship no audio with the browser's own voice (exports of a
+   * no-API deployment). Absent, such lines are paced by the reading timer.
+   */
+  browserSpeech?: {
+    /** Language of the narration, for lines whose text does not tell. */
+    lang?: string;
+  };
 }

@@ -27,6 +27,7 @@ import {
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import { deploymentAuthorizedModels } from './model-authorization';
+import { NO_API_MODE_YML } from './no-api-mode';
 import { retiredPresetReason } from '@/lib/config/preset-ids';
 import { VALID_LEVELS, VALID_MODES } from '@/lib/server/model-routes';
 import { THINKING_EFFORTS } from '@/lib/types/provider';
@@ -629,11 +630,17 @@ export function parseModelConfig(
  * Reads the operator's model configuration. `OPENMAIC_CONFIG` names the file
  * explicitly and must then exist; otherwise `openmaic.yml` in the working
  * directory is used when present. Returns null when there is no file.
+ *
+ * `OPENMAIC_NO_API_MODE` wins over both: the mode's fixed configuration is
+ * used and no file is read.
  */
 export function loadModelConfigFile(
   env: ConfigEnv = process.env,
   cwd: string = process.cwd(),
 ): ModelConfigFile | null {
+  if (env.OPENMAIC_NO_API_MODE === 'true' || env.OPENMAIC_NO_API_MODE === '1') {
+    return parseModelConfig(NO_API_MODE_YML, { file: 'OPENMAIC_NO_API_MODE', env: {} });
+  }
   const explicit = env.OPENMAIC_CONFIG?.trim();
   const file = path.resolve(cwd, explicit || DEFAULT_MODEL_CONFIG_FILE);
   if (!fs.existsSync(/* turbopackIgnore: true */ file)) {

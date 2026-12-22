@@ -3883,5 +3883,21 @@
     "me": "Yo",
     "listening": "Escuchando",
     "whiteboardTitle": "Pizarrón de la clase"
+  },
+  "noApiMode": {
+    "copy": "Copiar comando",
+    "copied": "Comando copiado",
+    "homeTitle": "Crea tu clase en Claude Code",
+    "homeBody": "Abre Claude Code y usa el comando de abajo con tu material. La clase aparecerá aquí cuando esté lista.",
+    "homeExample": "capítulo.pdf, nivel licenciatura, 40 minutos",
+    "askTitle": "Pregunta en Claude Code",
+    "askBody": "En este modo, la conversación en vivo no ocurre aquí. Copia el comando, cambia el final por tu pregunta y envíalo en Claude Code.",
+    "askExample": "tu pregunta",
+    "notGraded": "Sin calificar",
+    "gradeBody": "Las respuestas abiertas no se califican aquí. Copia el comando y envíalo en Claude Code para recibir la calificación y la explicación de los errores.",
+    "objectiveScore": "Solo las preguntas objetivas",
+    "projectBody": "Los proyectos necesitan un modelo en vivo y no funcionan en este modo.",
+    "pendingTitle": "Escena aún no escrita",
+    "pendingBody": "Si Claude Code todavía está escribiendo la clase, recarga la página en un momento. Si se detuvo, usa este comando para continuar."
   }
 }

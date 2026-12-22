@@ -135,7 +135,7 @@ export interface ManifestScene {
 export type ManifestAction = Omit<Action, 'audioId'> & {
   audioRef?: string;
   /**
-   * Portable discussion-agent reference.
+   * Portable reference to a discussion's agent or a speech line's speaker.
    * New exports use the agent's index in manifest.agents instead of runtime IDs.
    * Legacy ZIPs may still carry discussion.agentId directly.
    */

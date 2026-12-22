@@ -18,6 +18,9 @@ import {
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { createLogger } from '@/lib/logger';
+import { CommandLine } from '@/components/no-api-mode/command-line';
+import { gradingCommand } from '@/lib/no-api-mode/commands';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 
 const log = createLogger('QuizView');
 import type { QuizQuestion } from '@/lib/types/stage';
@@ -137,6 +140,19 @@ async function gradeShortAnswerQuestion(
           : 'Grading service unavailable. Base score given.',
     };
   }
+}
+
+/**
+ * No-API mode: an open answer is handed in without a grade. `correct: null` is
+ * what marks it as not graded; no points are given or taken in its name.
+ */
+function ungradedShortAnswer(q: QuizQuestion): QuestionResult {
+  return { questionId: q.id, correct: null, status: 'incorrect', earned: 0 };
+}
+
+/** Whether a reviewed result is an open answer waiting to be graded in Claude Code. */
+function useAwaitsGrading(result: QuestionResult | undefined): boolean {
+  return useNoApiMode() && result?.correct === null;
 }
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
@@ -432,6 +448,7 @@ function ShortAnswerQuestion({
   disabled?: boolean;
   result?: QuestionResult;
 }) {
+  const awaitsGrading = useAwaitsGrading(result);
   const isReview = !!result;
   const { t } = useI18n();
   // Ref to track latest value for voice transcription append
@@ -476,7 +493,7 @@ function ShortAnswerQuestion({
               </span>
             )}
           </div>
-          {result.aiComment && (
+          {result.aiComment && !awaitsGrading && (
             <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-violet-50 dark:bg-violet-900/30 border border-violet-100 dark:border-violet-800">
               <Sparkles className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
               <div>
@@ -511,7 +528,8 @@ function QuestionCard({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const isReview = !!result;
+  const awaitsGrading = useAwaitsGrading(result);
+  const isReview = !!result && !awaitsGrading;
   const pts = question.points ?? 1;
 
   return (
@@ -573,6 +591,11 @@ function QuestionCard({
             </p>
           </div>
         </div>
+        {awaitsGrading && (
+          <span className="ml-2 shrink-0 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+            {t('noApiMode.notGraded')}
+          </span>
+        )}
         {isReview && (
           <div className="shrink-0 ml-2">
             {result.status === 'correct' && <CheckCircle2 className="w-6 h-6 text-emerald-500" />}
@@ -585,7 +608,7 @@ function QuestionCard({
       {children}
 
       {/* Analysis (review only) */}
-      {isReview && question.analysis && (
+      {result && question.analysis && (
         <div className="mt-3 p-3 rounded-lg bg-blue-50/70 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
           <span className="font-medium">{t('quiz.analysis')}</span>
           <QuizMathText text={question.analysis} allowDisplayMode />
@@ -595,14 +618,32 @@ function QuestionCard({
   );
 }
 
+/** How to have the open answers graded, above the review. */
+function GradingNotice({ stageId }: { stageId: string }) {
+  const { t } = useI18n();
+  return (
+    <div
+      data-testid="no-api-grading"
+      className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-5 dark:border-violet-800 dark:bg-violet-900/20"
+    >
+      <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-200">
+        {t('noApiMode.gradeBody')}
+      </p>
+      <CommandLine command={gradingCommand(stageId)} />
+    </div>
+  );
+}
+
 function ScoreBanner({
   score,
   total,
   results,
+  note,
 }: {
   score: number;
   total: number;
   results: QuestionResult[];
+  note?: string;
 }) {
   const { t } = useI18n();
   const pct = total > 0 ? Math.round((score / total) * 100) : 0;
@@ -641,6 +682,7 @@ function ScoreBanner({
       <div className="flex items-center justify-between">
         <div>
           <p className="text-white/80 text-sm font-medium">{c.text}</p>
+          {note && <p className="mt-0.5 text-xs text-white/80">{note}</p>}
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-4xl font-black">{score}</span>
             <span className="text-white/60 text-lg">/ {total}</span>
@@ -693,6 +735,7 @@ function ScoreBanner({
 
 export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
   const { t, locale } = useI18n();
+  const noApiMode = useNoApiMode();
 
   const [phase, setPhase] = useState<Phase>('not_started');
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
@@ -801,7 +844,9 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
       const shortAnswerQs = questions.filter(isShortAnswer);
       const aiResults = await Promise.all(
         shortAnswerQs.map((q) =>
-          gradeShortAnswerQuestion(q, (answers[q.id] as string) ?? '', locale),
+          noApiMode
+            ? ungradedShortAnswer(q)
+            : gradeShortAnswerQuestion(q, (answers[q.id] as string) ?? '', locale),
         ),
       );
 
@@ -837,7 +882,7 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [phase, questions, answers, locale, sceneId, stageId, attemptId, runtimeWriter]);
+  }, [phase, questions, answers, locale, noApiMode, sceneId, stageId, attemptId, runtimeWriter]);
 
   const handleRetry = useCallback(async () => {
     if (!attemptId || retrying) return;
@@ -864,7 +909,21 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
     );
   }, [attemptId, retrying, runtimeWriter, sceneId, stageId, viewLifetime]);
 
-  const earnedScore = useMemo(() => results.reduce((sum, r) => sum + r.earned, 0), [results]);
+  // Open answers waiting to be graded in Claude Code stay out of the score.
+  const gradedResults = useMemo(
+    () => (noApiMode ? results.filter((r) => r.correct !== null) : results),
+    [noApiMode, results],
+  );
+  const awaitingCount = results.length - gradedResults.length;
+  const gradedPoints = useMemo(() => {
+    if (awaitingCount === 0) return totalPoints;
+    const graded = new Set(gradedResults.map((r) => r.questionId));
+    return questions.reduce((sum, q) => sum + (graded.has(q.id) ? (q.points ?? 1) : 0), 0);
+  }, [awaitingCount, gradedResults, questions, totalPoints]);
+  const earnedScore = useMemo(
+    () => gradedResults.reduce((sum, r) => sum + r.earned, 0),
+    [gradedResults],
+  );
 
   const resultMap = useMemo(() => {
     const map: Record<string, QuestionResult> = {};
@@ -1010,12 +1069,14 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
             >
               <Loader2 className="w-10 h-10 text-violet-500" />
             </motion.div>
-            <div className="text-center">
-              <p className="text-base font-semibold text-gray-700 dark:text-gray-200">
-                {t('quiz.aiGrading')}
-              </p>
-              <p className="text-sm text-gray-400 mt-1">{t('quiz.aiGradingWait')}</p>
-            </div>
+            {!noApiMode && (
+              <div className="text-center">
+                <p className="text-base font-semibold text-gray-700 dark:text-gray-200">
+                  {t('quiz.aiGrading')}
+                </p>
+                <p className="text-sm text-gray-400 mt-1">{t('quiz.aiGradingWait')}</p>
+              </div>
+            )}
             <div className="flex gap-1 mt-2">
               {[0, 1, 2].map((i) => (
                 <motion.div
@@ -1061,7 +1122,15 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
 
             {/* Results */}
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-              <ScoreBanner score={earnedScore} total={totalPoints} results={results} />
+              {(awaitingCount === 0 || gradedResults.length > 0) && (
+                <ScoreBanner
+                  score={earnedScore}
+                  total={gradedPoints}
+                  results={gradedResults}
+                  note={awaitingCount > 0 ? t('noApiMode.objectiveScore') : undefined}
+                />
+              )}
+              {awaitingCount > 0 && <GradingNotice stageId={stageId} />}
 
               {questions.map((q, i) => {
                 const r = resultMap[q.id];

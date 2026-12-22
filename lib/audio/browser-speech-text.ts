@@ -28,6 +28,8 @@ export function detectSpeechLang(text: string, fallbackLang = 'en-US'): string {
     return fallbackLang.toLowerCase().startsWith('zh-') ? fallbackLang : 'zh-CN';
   }
   if (VI_DECIDER_RE.test(text)) return 'vi-VN';
+  // Portuguese spells everyday words with â, ê and ô ("você", "resistência").
+  if (/^pt\b/i.test(fallbackLang)) return fallbackLang;
   if ((text.match(VI_BROAD_RE) || []).length / text.length > VI_BROAD_THRESHOLD) return 'vi-VN';
   return fallbackLang || 'en-US';
 }

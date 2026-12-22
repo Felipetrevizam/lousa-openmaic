@@ -18,6 +18,8 @@ import { Whiteboard } from '@/components/whiteboard';
 import { CanvasToolbar } from '@/components/canvas/canvas-toolbar';
 import type { CanvasToolbarProps } from '@/components/canvas/canvas-toolbar';
 import type { Scene, StageMode } from '@/lib/types/stage';
+import { NoApiPendingScene } from '@/components/no-api-mode/pending-scene';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { ContainBox } from '@/components/edit/ContainBox';
 import { useInWorkbenchPanel } from '@/lib/workbench/panel-context';
@@ -86,6 +88,7 @@ export function CanvasArea({
   onPickWhiteboardElement,
   onCancelElementPick,
 }: CanvasAreaProps) {
+  const noApiMode = useNoApiMode();
   const { t } = useI18n();
   const inWorkbenchPanel = useInWorkbenchPanel();
   const [mobileControls, setMobileControls] = useState(true);
@@ -259,7 +262,9 @@ export function CanvasArea({
                 transition={{ duration: 0.4, ease: 'easeOut' }}
                 className="absolute inset-0 z-[105] flex flex-col items-center justify-center bg-white dark:bg-gray-800"
               >
-                {isGenerationFailed || isGenerationInterrupted ? (
+                {noApiMode ? (
+                  <NoApiPendingScene />
+                ) : isGenerationFailed || isGenerationInterrupted ? (
                   <div className="flex flex-col items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
                       <svg

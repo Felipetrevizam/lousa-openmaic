@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ManifestScene } from '@/lib/export/classroom-zip-types';
+import type { StandalonePlayerConfig } from '@/lib/export/standalone-html/contract';
 import { PlaybackController, type PlaybackState } from './controller';
 import { createMediaLibrary, firstLinkedImage, type MediaLibrary } from './media-library';
 import { NarrationPlayer, VideoRegistry, WidgetChannel } from './media-ports';
+import type { StepControl } from './pause-gate';
+import { SpeechNarrator } from './speech-narrator';
 
 export interface Playback {
   state: PlaybackState;
@@ -26,6 +29,7 @@ export function usePlayback(
   scenes: readonly ManifestScene[],
   index: number,
   navigate: (index: number) => void,
+  browserSpeech?: StandalonePlayerConfig['browserSpeech'],
 ): Playback {
   const navigateRef = useRef(navigate);
   useEffect(() => {
@@ -35,6 +39,7 @@ export function usePlayback(
   const { controller, media, narration, videos, widgets } = useMemo(() => {
     const media = createMediaLibrary(document, { linkedImage: firstLinkedImage(scenes) });
     const narration = new NarrationPlayer(media);
+    const speech = browserSpeech ? new SpeechNarrator(browserSpeech.lang) : undefined;
     const videos = new VideoRegistry();
     const widgets = new WidgetChannel();
     const controller = new PlaybackController({
@@ -45,6 +50,14 @@ export function usePlayback(
           widgets.pauseMedia();
           return narration.play(ref, control);
         },
+        ...(speech
+          ? {
+              speak: (text: string, control: StepControl) => {
+                widgets.pauseMedia();
+                return speech.speak(text, control);
+              },
+            }
+          : {}),
         playVideo: (elementId, control) => videos.play(elementId, control),
         sendWidgetMessage: (type, payload) => widgets.send(type, payload),
       },
@@ -55,7 +68,7 @@ export function usePlayback(
       onUserPlay: () => controller.play(),
     });
     return { controller, media, narration, videos, widgets };
-  }, [scenes]);
+  }, [scenes, browserSpeech]);
 
   useEffect(
     () => () => {

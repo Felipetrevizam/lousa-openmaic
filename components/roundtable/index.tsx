@@ -87,6 +87,8 @@ interface RoundtableProps {
   readonly isStreaming?: boolean;
   readonly sessionType?: 'qa' | 'discussion';
   readonly speakingAgentId?: string | null;
+  /** Student who speaks the scripted line on screen; null for the teacher. */
+  readonly lectureSpeakerId?: string | null;
   readonly audioIndicatorState?: AudioIndicatorState;
   readonly audioAgentId?: string | null;
   readonly speechProgress?: number | null; // StreamBuffer reveal progress (0–1) for auto-scroll
@@ -100,6 +102,8 @@ interface RoundtableProps {
   readonly softCloseDeadline?: number;
   readonly isTopicPending?: boolean;
   readonly canSendMessage?: () => boolean;
+  /** Set when no live conversation can run: called instead of opening an input. */
+  readonly onLiveChatUnavailable?: () => void;
   readonly onMessageSend?: (message: string, attribution?: ChatInputAttribution) => void;
   readonly transcriptionFields?: Readonly<Record<string, string>>;
   readonly onDiscussionStart?: (request: DiscussionAction) => void;
@@ -180,6 +184,7 @@ export function Roundtable({
   speakingAgentId,
   audioIndicatorState,
   audioAgentId,
+  lectureSpeakerId = null,
   speechProgress: _speechProgress,
   showEndFlash,
   endFlashSessionType = 'discussion',
@@ -192,6 +197,7 @@ export function Roundtable({
   onMessageSend,
   transcriptionFields,
   canSendMessage,
+  onLiveChatUnavailable,
   onDiscussionStart,
   onDiscussionSkip,
   onStopDiscussion,
@@ -501,6 +507,10 @@ export function Roundtable({
   };
 
   const handleToggleInput = () => {
+    if (onLiveChatUnavailable) {
+      onLiveChatUnavailable();
+      return;
+    }
     if (isSendCooldown) return;
     if (!isInputOpen) {
       onInputActivate?.();
@@ -514,6 +524,10 @@ export function Roundtable({
   };
 
   const handleToggleVoice = () => {
+    if (onLiveChatUnavailable) {
+      onLiveChatUnavailable();
+      return;
+    }
     if (isVoiceOpen) {
       if (isRecording) {
         stopRecording();
@@ -624,6 +638,13 @@ export function Roundtable({
   const speakingStudent = speakingAgentId
     ? studentParticipants.find((s) => s.id === speakingAgentId)
     : null;
+  // Whose name and avatar the bubble carries: the live speaker, or the
+  // character of the scripted line. Live-flow and loading checks stay on
+  // `speakingAgentId`.
+  const bubbleAgentId = speakingAgentId ?? (isInLiveFlow ? null : lectureSpeakerId);
+  const bubbleStudent = bubbleAgentId
+    ? studentParticipants.find((s) => s.id === bubbleAgentId)
+    : null;
 
   // Bubble loading: speakingAgentId is set (agent_start fired) but text hasn't arrived yet
   const isBubbleLoading = !!(speakingAgentId && !currentSpeech && !userMessage);
@@ -668,7 +689,7 @@ export function Roundtable({
 
   const bubbleName =
     bubbleRole === 'agent'
-      ? speakingStudent?.name || t('settings.agentRoles.student')
+      ? bubbleStudent?.name || t('settings.agentRoles.student')
       : bubbleRole === 'teacher'
         ? teacherName
         : bubbleRole === 'user'
@@ -680,7 +701,7 @@ export function Roundtable({
     bubbleRole === 'user'
       ? 'user'
       : bubbleRole === 'agent'
-        ? `agent-${speakingAgentId}`
+        ? `agent-${bubbleAgentId}`
         : bubbleRole === 'teacher'
           ? 'teacher'
           : 'idle';
@@ -863,7 +884,7 @@ export function Roundtable({
         <PresentationSpeechOverlay
           playbackView={enrichedPlaybackView}
           participants={initialParticipants}
-          speakingAgentId={speakingAgentId ?? null}
+          speakingAgentId={bubbleAgentId}
           isTopicPending={!!isTopicPending}
           side="left"
           onBubbleClick={handlePresentationBubbleClick}
@@ -1060,7 +1081,7 @@ export function Roundtable({
           <PresentationSpeechOverlay
             playbackView={enrichedPlaybackView}
             participants={initialParticipants}
-            speakingAgentId={speakingAgentId ?? null}
+            speakingAgentId={bubbleAgentId}
             isTopicPending={!!isTopicPending}
             userAvatar={userAvatar}
             side="right"
@@ -1270,7 +1291,7 @@ export function Roundtable({
         speakerId={
           isDiscussionPaused || engineMode === 'paused'
             ? null
-            : speakingAgentId || (engineMode === 'playing' ? teacherParticipant?.id : null)
+            : bubbleAgentId || (engineMode === 'playing' ? teacherParticipant?.id : null)
         }
         speakerName={bubbleName || teacherName}
         speech={sourceText}
@@ -1294,7 +1315,16 @@ export function Roundtable({
           setInputValue(value);
           onUserInputActivity?.('text_input');
         }}
-        onInputActivate={onInputActivate}
+        onInputActivate={
+          onLiveChatUnavailable
+            ? () => {
+                // Closing the notice returns focus to the field it was opened
+                // from, which would open it again.
+                (document.activeElement as HTMLElement | null)?.blur();
+                onLiveChatUnavailable();
+              }
+            : onInputActivate
+        }
         onSend={handleSendMessage}
         onVoice={handleToggleVoice}
         onFinishVoice={() => {
@@ -2146,7 +2176,9 @@ export function Roundtable({
               >
                 <div className="flex gap-1 w-max py-1">
                   {studentParticipants.map((student) => {
-                    const isSpeaking = speakingAgentId === student.id;
+                    const isSpeaking =
+                      speakingAgentId === student.id ||
+                      (engineMode === 'playing' && bubbleAgentId === student.id);
                     const isThinkingAgent =
                       thinkingState?.stage === 'agent_loading' &&
                       thinkingState.agentId === student.id;

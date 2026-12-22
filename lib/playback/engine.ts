@@ -608,7 +608,11 @@ export class PlaybackEngine {
       case 'speech': {
         const speechAction = action as SpeechAction;
         this.callbacks.beforeSpeech?.();
-        this.callbacks.onSpeechStart?.(speechAction.text);
+        if (speechAction.agentId) {
+          this.callbacks.onSpeechStart?.(speechAction.text, speechAction.agentId);
+        } else {
+          this.callbacks.onSpeechStart?.(speechAction.text);
+        }
 
         // onEnded → processNext; if paused, resume() will call processNext
         this.audioPlayer.onEnded(this.speechEndHandler(generation));
@@ -689,11 +693,13 @@ export class PlaybackEngine {
           this.processNext(generation);
           return;
         }
-        // Skip if the discussion's agent isn't in the user's selected list
+        // Skip if discussions are off, or if the discussion's agent isn't in
+        // the user's selected list
         if (
-          discussionAction.agentId &&
-          this.callbacks.isAgentSelected &&
-          !this.callbacks.isAgentSelected(discussionAction.agentId)
+          this.callbacks.skipDiscussions?.() ||
+          (discussionAction.agentId &&
+            this.callbacks.isAgentSelected &&
+            !this.callbacks.isAgentSelected(discussionAction.agentId))
         ) {
           this.markDiscussionConsumed(discussionAction.id);
           this.processNext(generation);
@@ -773,7 +779,18 @@ export class PlaybackEngine {
    * cannot be spoken.
    */
   private playBrowserSpeech(text: string, generation: number, fallback: () => void): void {
-    this.browserSpeech.onEnded(this.speechEndHandler(generation));
+    let spoken = false;
+    this.browserSpeech.onStart(() => {
+      spoken = true;
+    });
+    const advance = this.speechEndHandler(generation);
+    this.browserSpeech.onEnded(() => {
+      if (!spoken && this.isCurrentGeneration(generation) && this.callbacks.paceUnspokenLines?.()) {
+        fallback();
+      } else {
+        advance();
+      }
+    });
     void this.browserSpeech
       .play(text, () => this.browserSpeechSettings())
       .then((started) => {
@@ -788,7 +805,7 @@ export class PlaybackEngine {
     return {
       // The user's voice when it was picked for browser speech.
       voice: ttsSelection()?.voice,
-      locale: i18n.language,
+      locale: this.callbacks.getSpeechLocale?.() ?? i18n.language,
       rate: (settings.ttsSpeed ?? 1) * speed,
       volume: settings.ttsVolume ?? 1,
       muted: settings.ttsMuted,

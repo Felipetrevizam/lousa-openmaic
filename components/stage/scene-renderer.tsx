@@ -7,6 +7,7 @@ import type { Scene, StageMode } from '@/lib/types/stage';
 import { SlideEditor as SlideRenderer } from '../slide-renderer/Editor';
 import { QuizView } from '../scene-renderers/quiz-view';
 import { InteractiveRenderer } from '../scene-renderers/interactive-renderer';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { PBLRenderer } from '../scene-renderers/pbl-renderer';
 
 interface SceneRendererProps {
@@ -21,6 +22,7 @@ interface SceneRendererProps {
  */
 export function SceneRenderer({ scene, mode }: SceneRendererProps) {
   const mobile = useMobileLayout();
+  const noApiMode = useNoApiMode();
   const { t } = useI18n();
   const renderer = useMemo(() => {
     switch (scene.type) {
@@ -42,20 +44,20 @@ export function SceneRenderer({ scene, mode }: SceneRendererProps) {
         return <InteractiveRenderer content={scene.content} sceneId={scene.id} />;
       case 'pbl':
         if (scene.content.type !== 'pbl') return <div>Invalid PBL content</div>;
-        if (mobile)
+        if (mobile || noApiMode)
           return (
             <div
               role="note"
               className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground"
             >
-              {t('mobileClassroom.pblDesktop')}
+              {t(noApiMode ? 'noApiMode.projectBody' : 'mobileClassroom.pblDesktop')}
             </div>
           );
         return <PBLRenderer content={scene.content} mode={mode} sceneId={scene.id} />;
       default:
         return <div>Unknown scene type</div>;
     }
-  }, [scene, mode, mobile, t]);
+  }, [scene, mode, mobile, noApiMode, t]);
 
   return <div className="w-full h-full">{renderer}</div>;
 }

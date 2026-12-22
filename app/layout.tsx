@@ -18,8 +18,9 @@ import { AccessCodeGuard } from '@/components/access-code-guard';
 import { WorkbenchShellExtensionsProvider } from '@/lib/workbench/shell-extensions';
 import { loadLocaleResource } from '@/lib/i18n/load-resource';
 import { LOCALE_COOKIE, resolveRequestLocale } from '@/lib/i18n/resolve-locale';
-import { isExporterSdkEnabled } from '@/lib/config/feature-flags';
+import { isExporterSdkEnabled, isNoApiModeEnabled } from '@/lib/config/feature-flags';
 import { ExporterSdkProvider } from '@/lib/export/exporter-sdk-provider';
+import { NoApiModeProvider } from '@/lib/no-api-mode/provider';
 
 // The UI font is loaded from @fontsource's stylesheet rather than next/font,
 // because only the stylesheet carries the per-subset `unicode-range`
@@ -96,7 +97,9 @@ export default async function RootLayout({
                   `lib/workbench/shell-extensions.tsx`). */}
               <WorkbenchShellExtensionsProvider>
                 <ExporterSdkProvider enabled={isExporterSdkEnabled()}>
-                  <AccessCodeGuard>{children}</AccessCodeGuard>
+                  <NoApiModeProvider enabled={isNoApiModeEnabled()}>
+                    <AccessCodeGuard>{children}</AccessCodeGuard>
+                  </NoApiModeProvider>
                 </ExporterSdkProvider>
               </WorkbenchShellExtensionsProvider>
               <Toaster position="top-center" />

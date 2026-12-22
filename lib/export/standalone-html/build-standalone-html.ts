@@ -548,6 +548,8 @@ export interface StandaloneHtmlExportOptions extends StandaloneMediaDeps {
    * link to it; when absent, the link is omitted.
    */
   classroomUrl?: string;
+  /** See {@link StandalonePlayerConfig.browserSpeech}. */
+  browserSpeech?: StandalonePlayerConfig['browserSpeech'];
   /** Document-store dependencies, forwarded to the snapshot. */
   documentDeps?: DocumentMigrationDeps;
   /** Loads a precompiled player asset by its public path. */
@@ -704,6 +706,7 @@ export async function buildStandaloneHtmlExport(
   const config: StandalonePlayerConfig = {
     strings: options.strings,
     ...(options.classroomUrl ? { classroomUrl: options.classroomUrl } : {}),
+    ...(options.browserSpeech ? { browserSpeech: options.browserSpeech } : {}),
   };
   const page: StandalonePage = {
     manifest,

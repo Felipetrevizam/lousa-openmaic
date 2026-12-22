@@ -3883,5 +3883,21 @@
     "me": "Tôi",
     "listening": "Đang nghe",
     "whiteboardTitle": "Bảng lớp học"
+  },
+  "noApiMode": {
+    "copy": "Sao chép lệnh",
+    "copied": "Đã sao chép lệnh",
+    "homeTitle": "Tạo bài học trong Claude Code",
+    "homeBody": "Mở Claude Code và dùng lệnh bên dưới với tài liệu của bạn. Bài học sẽ xuất hiện ở đây khi hoàn tất.",
+    "homeExample": "chương3.pdf, trình độ đại học, 40 phút",
+    "askTitle": "Đặt câu hỏi trong Claude Code",
+    "askBody": "Ở chế độ này, không có trò chuyện trực tiếp tại đây. Hãy sao chép lệnh, thay phần cuối bằng câu hỏi của bạn và gửi trong Claude Code.",
+    "askExample": "câu hỏi của bạn",
+    "notGraded": "Chưa chấm",
+    "gradeBody": "Câu trả lời tự luận không được chấm ở đây. Hãy sao chép lệnh và gửi trong Claude Code để nhận điểm và giải thích lỗi sai.",
+    "objectiveScore": "Chỉ câu hỏi trắc nghiệm",
+    "projectBody": "Dự án cần một model trực tiếp nên không hoạt động ở chế độ này.",
+    "pendingTitle": "Cảnh này chưa được viết",
+    "pendingBody": "Nếu Claude Code vẫn đang viết bài học, hãy tải lại trang sau ít phút. Nếu đã dừng, hãy dùng lệnh này để tiếp tục."
   }
 }

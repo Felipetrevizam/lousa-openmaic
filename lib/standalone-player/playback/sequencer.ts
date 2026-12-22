@@ -46,6 +46,8 @@ const WIDGET_MESSAGE_TYPES: Record<string, string> = {
 export interface SequencerView {
   /** Text of the speech playing now. */
   caption: string | null;
+  /** Student who speaks it; null for the teacher. */
+  speaker?: string;
   effects: SlideEffects;
   /** Topic of the discussion card on screen. */
   discussion: string | null;
@@ -58,6 +60,11 @@ export interface SequencerPorts {
    * which case the reading timer paces the speech instead.
    */
   playAudio(ref: string, control: StepControl): Promise<boolean>;
+  /**
+   * Speak a line that has no audio with the browser's voice, with the same
+   * result as {@link playAudio}. Absent when the export did not ask for it.
+   */
+  speak?(text: string, control: StepControl): Promise<boolean>;
   /** Play a slide video in place; resolves when it ends, fails, or hits its cap. */
   playVideo(elementId: string, control: StepControl): Promise<void>;
   /** Post a widget message to the interactive scene's iframe. */
@@ -141,16 +148,24 @@ export class SceneSequencer {
     switch (action.type) {
       case 'speech': {
         const text = typeof action.text === 'string' ? action.text : '';
-        this.setView({ ...this.view, caption: text.trim() ? text : null });
-        const played = action.audioRef
+        this.setView({
+          ...this.view,
+          caption: text.trim() ? text : null,
+          speaker: action.speaker,
+        });
+        let played = action.audioRef
           ? await this.ports.playAudio(action.audioRef, control).catch(() => false)
           : false;
+        if (!played && !control.signal.aborted && text.trim() && this.ports.speak) {
+          played = await this.ports.speak(text, control).catch(() => false);
+        }
         if (!played && !control.signal.aborted) {
           await pausableDelay(estimateSpeechDurationMs(text), control);
         }
         // The line is over: its caption must not linger over what follows
         // (a video, or a quiz the scene now holds on).
-        if (!control.signal.aborted) this.setView({ ...this.view, caption: null });
+        if (!control.signal.aborted)
+          this.setView({ ...this.view, caption: null, speaker: undefined });
         return;
       }
       case 'spotlight':
@@ -217,6 +232,7 @@ export class SceneSequencer {
   private setView(view: SequencerView): void {
     if (
       view.caption === this.view.caption &&
+      view.speaker === this.view.speaker &&
       view.effects === this.view.effects &&
       view.discussion === this.view.discussion
     ) {

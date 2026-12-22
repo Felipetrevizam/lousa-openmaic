@@ -7,11 +7,12 @@ import { safeClassroomUrl } from './scenes/PblScene';
  * narrow or short screens it is a strip of fixed height below the scene, shown
  * while playback is active so the scene does not resize with every line.
  */
-export function CaptionBar({ text }: { text: string }) {
+export function CaptionBar({ text, speaker }: { text: string; speaker?: string }) {
   return (
     <div className="caption-bar" data-testid="caption-bar">
       {text && (
         <p className="caption-text" data-testid="caption" aria-live="polite">
+          {speaker && <strong>{speaker}: </strong>}
           {text}
         </p>
       )}

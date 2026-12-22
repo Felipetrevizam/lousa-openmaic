@@ -3883,5 +3883,21 @@
     "me": "Me",
     "listening": "Listening",
     "whiteboardTitle": "Classroom whiteboard"
+  },
+  "noApiMode": {
+    "copy": "Copy command",
+    "copied": "Command copied",
+    "homeTitle": "Create your lesson in Claude Code",
+    "homeBody": "Open Claude Code and use the command below with your material. The lesson shows up here once it is ready.",
+    "homeExample": "chapter.pdf, undergraduate level, 40 minutes",
+    "askTitle": "Ask in Claude Code",
+    "askBody": "Live conversation does not run here in this mode. Copy the command, replace the ending with your question and send it in Claude Code.",
+    "askExample": "your question",
+    "notGraded": "Not graded",
+    "gradeBody": "Open answers are not graded here. Copy the command and send it in Claude Code to get a grade and an explanation of the mistakes.",
+    "objectiveScore": "Objective questions only",
+    "projectBody": "Projects need a live model and do not work in this mode.",
+    "pendingTitle": "Scene not written yet",
+    "pendingBody": "If Claude Code is still writing the lesson, reload the page in a moment. If it stopped, use this command to continue."
   }
 }

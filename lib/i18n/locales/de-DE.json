@@ -3883,5 +3883,21 @@
     "me": "Ich",
     "listening": "Hört zu",
     "whiteboardTitle": "Unterrichtstafel"
+  },
+  "noApiMode": {
+    "copy": "Befehl kopieren",
+    "copied": "Befehl kopiert",
+    "homeTitle": "Erstelle deine Lektion in Claude Code",
+    "homeBody": "Öffne Claude Code und verwende den Befehl unten mit deinem Material. Die Lektion erscheint hier, sobald sie fertig ist.",
+    "homeExample": "kapitel.pdf, Bachelor-Niveau, 40 Minuten",
+    "askTitle": "Frage in Claude Code",
+    "askBody": "In diesem Modus gibt es hier kein Live-Gespräch. Kopiere den Befehl, ersetze das Ende durch deine Frage und sende ihn in Claude Code.",
+    "askExample": "deine Frage",
+    "notGraded": "Nicht bewertet",
+    "gradeBody": "Offene Antworten werden hier nicht bewertet. Kopiere den Befehl und sende ihn in Claude Code, um eine Bewertung und eine Erklärung der Fehler zu erhalten.",
+    "objectiveScore": "Nur objektive Fragen",
+    "projectBody": "Projekte benötigen ein Live-Modell und funktionieren in diesem Modus nicht.",
+    "pendingTitle": "Szene noch nicht geschrieben",
+    "pendingBody": "Wenn Claude Code die Lektion noch schreibt, lade die Seite gleich neu. Falls es angehalten hat, setze mit diesem Befehl fort."
   }
 }

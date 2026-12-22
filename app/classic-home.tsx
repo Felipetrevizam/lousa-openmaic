@@ -46,6 +46,8 @@ import { useMobileLayout } from '@/lib/adaptive/adaptive-provider';
 import { installPageScrollBoundary } from '@/lib/adaptive/page-scroll-boundary';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
+import { NoApiHomePanel } from '@/components/no-api-mode/home-panel';
 import { useAccessCodeGateOpen } from '@/components/access-code-guard';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { createLogger } from '@/lib/logger';
@@ -200,6 +202,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
     `animate-in fill-mode-both ease-out motion-reduce:animate-none ${classes}`;
   const showVocationalTestUi = shouldShowVocationalTestUi();
   const [form, setForm] = useState<FormState>(initialFormState);
+  const noApiMode = useNoApiMode();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<
     import('@/lib/types/settings').SettingsSection | undefined
@@ -882,7 +885,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
             heroEnter('fade-in duration-300 delay-250'),
           )}
         >
-          {t(mobile ? 'home.mobileSubtitle' : 'home.slogan')}
+          {t(mobile && !noApiMode ? 'home.mobileSubtitle' : 'home.slogan')}
         </p>
 
         {/* ── Unified input area ── */}
@@ -892,125 +895,131 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
             heroEnter('fade-in zoom-in-97 duration-300 delay-350'),
           )}
         >
-          <div className="home-composer w-full rounded-2xl border border-border/60 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-xl shadow-black/[0.03] dark:shadow-black/20 transition-shadow focus-within:shadow-2xl focus-within:shadow-violet-500/[0.06]">
-            {/* ── Greeting + Profile + Agents ── */}
-            {!mobile && (
-              <div className="home-profile relative z-20 flex items-start justify-between">
-                <GreetingBar />
-                <div className="pr-3 pt-3.5 shrink-0">
-                  <AgentBar />
-                </div>
-              </div>
-            )}
-
-            {/* Textarea */}
-            <textarea
-              ref={textareaRef}
-              data-testid="home-requirement"
-              aria-label={t('home.mobilePlaceholder')}
-              placeholder={t(mobile ? 'home.mobilePlaceholder' : 'upload.requirementPlaceholder')}
-              className="w-full resize-none border-0 bg-transparent px-4 pt-1 pb-2 text-[13px] leading-relaxed placeholder:text-muted-foreground/40 focus:outline-none min-h-[140px] max-h-[300px]"
-              value={form.requirement}
-              onChange={(e) => updateForm('requirement', e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={mobile ? 2 : 4}
-            />
-
-            {/* Toolbar row */}
-            <div className="home-composer-controls px-3 pb-3 flex items-end gap-2">
-              <div className="home-desktop-generation flex-1 min-w-0">
-                {!mobile && generationToolbar}
-              </div>
-
-              {mobile && courseMaterials.materials.length > 0 && (
-                <button
-                  type="button"
-                  className="home-material-status"
-                  onClick={openMobileMaterials}
-                  aria-label={t('toolbar.courseMaterialsSelected', {
-                    n: courseMaterials.materials.length,
-                  })}
-                >
-                  {courseMaterials.materials.some((item) => item.status === 'failed') ? (
-                    <AlertCircle size={14} className="text-destructive" />
-                  ) : courseMaterials.allReady ? (
-                    <Paperclip size={14} />
-                  ) : (
-                    <Loader2 size={14} className="animate-spin" />
-                  )}
-                  <span>
-                    {t('toolbar.courseMaterialsSelected', { n: courseMaterials.materials.length })}
-                  </span>
-                </button>
-              )}
-              {mobile && (
-                <button
-                  type="button"
-                  className="home-options-open"
-                  data-testid="home-options-open"
-                  aria-label={t('home.courseOptions')}
-                  onClick={openMobileOptions}
-                >
-                  <Plus size={22} />
-                </button>
-              )}
-              {/* Interactive mode toggle */}
+          {noApiMode ? (
+            <NoApiHomePanel />
+          ) : (
+            <div className="home-composer w-full rounded-2xl border border-border/60 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-xl shadow-black/[0.03] dark:shadow-black/20 transition-shadow focus-within:shadow-2xl focus-within:shadow-violet-500/[0.06]">
+              {/* ── Greeting + Profile + Agents ── */}
               {!mobile && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <InteractiveModeButton
-                      pressed={form.interactiveMode}
-                      label={t('toolbar.interactiveModeLabel')}
-                      onPressedChange={(pressed) => updateForm('interactiveMode', pressed)}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs">
-                    {t('toolbar.interactiveModeHint')}
-                  </TooltipContent>
-                </Tooltip>
+                <div className="home-profile relative z-20 flex items-start justify-between">
+                  <GreetingBar />
+                  <div className="pr-3 pt-3.5 shrink-0">
+                    <AgentBar />
+                  </div>
+                </div>
               )}
 
-              {/* Keep the recorder mounted when text replaces its idle control. */}
-              <SpeechButton
-                className="home-speech"
-                size="md"
-                hiddenWhenIdle={mobile && (!!form.requirement.trim() || preparingGenerate)}
-                onTranscription={(text) => {
-                  setForm((prev) => {
-                    const next = prev.requirement + (prev.requirement ? ' ' : '') + text;
-                    return { ...prev, requirement: next };
-                  });
-                }}
+              {/* Textarea */}
+              <textarea
+                ref={textareaRef}
+                data-testid="home-requirement"
+                aria-label={t('home.mobilePlaceholder')}
+                placeholder={t(mobile ? 'home.mobilePlaceholder' : 'upload.requirementPlaceholder')}
+                className="w-full resize-none border-0 bg-transparent px-4 pt-1 pb-2 text-[13px] leading-relaxed placeholder:text-muted-foreground/40 focus:outline-none min-h-[140px] max-h-[300px]"
+                value={form.requirement}
+                onChange={(e) => updateForm('requirement', e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={mobile ? 2 : 4}
               />
 
-              {/* Send button */}
-              <button
-                data-testid="home-generate"
-                aria-label={t('toolbar.enterClassroom')}
-                hidden={mobile && !form.requirement.trim() && !preparingGenerate}
-                onClick={handleGenerate}
-                disabled={!canGenerate || preparingGenerate}
-                className={cn(
-                  'home-send shrink-0 h-8 rounded-lg flex items-center justify-center gap-1.5 transition-all px-3',
-                  canGenerate && !preparingGenerate
-                    ? 'bg-primary text-primary-foreground hover:opacity-90 shadow-sm cursor-pointer'
-                    : 'bg-muted text-muted-foreground/40 cursor-not-allowed',
+              {/* Toolbar row */}
+              <div className="home-composer-controls px-3 pb-3 flex items-end gap-2">
+                <div className="home-desktop-generation flex-1 min-w-0">
+                  {!mobile && generationToolbar}
+                </div>
+
+                {mobile && courseMaterials.materials.length > 0 && (
+                  <button
+                    type="button"
+                    className="home-material-status"
+                    onClick={openMobileMaterials}
+                    aria-label={t('toolbar.courseMaterialsSelected', {
+                      n: courseMaterials.materials.length,
+                    })}
+                  >
+                    {courseMaterials.materials.some((item) => item.status === 'failed') ? (
+                      <AlertCircle size={14} className="text-destructive" />
+                    ) : courseMaterials.allReady ? (
+                      <Paperclip size={14} />
+                    ) : (
+                      <Loader2 size={14} className="animate-spin" />
+                    )}
+                    <span>
+                      {t('toolbar.courseMaterialsSelected', {
+                        n: courseMaterials.materials.length,
+                      })}
+                    </span>
+                  </button>
                 )}
-              >
-                <span className="text-xs font-medium">
-                  {preparingGenerate ? t('stage.generating') : t('toolbar.enterClassroom')}
-                </span>
-                {preparingGenerate ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <ArrowUp className="size-3.5" />
+                {mobile && (
+                  <button
+                    type="button"
+                    className="home-options-open"
+                    data-testid="home-options-open"
+                    aria-label={t('home.courseOptions')}
+                    onClick={openMobileOptions}
+                  >
+                    <Plus size={22} />
+                  </button>
                 )}
-              </button>
+                {/* Interactive mode toggle */}
+                {!mobile && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <InteractiveModeButton
+                        pressed={form.interactiveMode}
+                        label={t('toolbar.interactiveModeLabel')}
+                        onPressedChange={(pressed) => updateForm('interactiveMode', pressed)}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      {t('toolbar.interactiveModeHint')}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+
+                {/* Keep the recorder mounted when text replaces its idle control. */}
+                <SpeechButton
+                  className="home-speech"
+                  size="md"
+                  hiddenWhenIdle={mobile && (!!form.requirement.trim() || preparingGenerate)}
+                  onTranscription={(text) => {
+                    setForm((prev) => {
+                      const next = prev.requirement + (prev.requirement ? ' ' : '') + text;
+                      return { ...prev, requirement: next };
+                    });
+                  }}
+                />
+
+                {/* Send button */}
+                <button
+                  data-testid="home-generate"
+                  aria-label={t('toolbar.enterClassroom')}
+                  hidden={mobile && !form.requirement.trim() && !preparingGenerate}
+                  onClick={handleGenerate}
+                  disabled={!canGenerate || preparingGenerate}
+                  className={cn(
+                    'home-send shrink-0 h-8 rounded-lg flex items-center justify-center gap-1.5 transition-all px-3',
+                    canGenerate && !preparingGenerate
+                      ? 'bg-primary text-primary-foreground hover:opacity-90 shadow-sm cursor-pointer'
+                      : 'bg-muted text-muted-foreground/40 cursor-not-allowed',
+                  )}
+                >
+                  <span className="text-xs font-medium">
+                    {preparingGenerate ? t('stage.generating') : t('toolbar.enterClassroom')}
+                  </span>
+                  {preparingGenerate ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <ArrowUp className="size-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {showVocationalTestUi && (
+        {showVocationalTestUi && !noApiMode && (
           <motion.div
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}

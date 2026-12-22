@@ -3883,5 +3883,21 @@
     "me": "Moi",
     "listening": "À l’écoute",
     "whiteboardTitle": "Tableau du cours"
+  },
+  "noApiMode": {
+    "copy": "Copier la commande",
+    "copied": "Commande copiée",
+    "homeTitle": "Créez votre cours dans Claude Code",
+    "homeBody": "Ouvrez Claude Code et utilisez la commande ci-dessous avec votre document. Le cours apparaît ici une fois prêt.",
+    "homeExample": "chapitre.pdf, niveau licence, 40 minutes",
+    "askTitle": "Posez votre question dans Claude Code",
+    "askBody": "Dans ce mode, la conversation en direct n’a pas lieu ici. Copiez la commande, remplacez la fin par votre question et envoyez-la dans Claude Code.",
+    "askExample": "votre question",
+    "notGraded": "Non corrigé",
+    "gradeBody": "Les réponses ouvertes ne sont pas corrigées ici. Copiez la commande et envoyez-la dans Claude Code pour obtenir une note et l’explication des erreurs.",
+    "objectiveScore": "Questions objectives uniquement",
+    "projectBody": "Les projets nécessitent un modèle en direct et ne fonctionnent pas dans ce mode.",
+    "pendingTitle": "Scène pas encore écrite",
+    "pendingBody": "Si Claude Code écrit encore le cours, rechargez la page dans un instant. S’il s’est arrêté, utilisez cette commande pour continuer."
   }
 }

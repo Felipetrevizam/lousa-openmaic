@@ -9,6 +9,8 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { createLogger } from '@/lib/logger';
 import type { Scene } from '@/lib/types/stage';
 import type { LegacySpeechAction } from '@/lib/types/action';
+import { courseSpeechLocale } from '@/lib/no-api-mode/course-locale';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { useExporterSdk } from './exporter-sdk-provider';
 import {
   STANDALONE_PLAYER_STRING_KEYS,
@@ -66,6 +68,7 @@ export interface ExportHtmlOptions {
 export function useExportHtml() {
   const exporting = useExportBusy('html');
   const useSdk = useExporterSdk();
+  const noApiMode = useNoApiMode();
   const { t, locale } = useI18n();
 
   const exportStandaloneHtml = useCallback(
@@ -101,6 +104,9 @@ export function useExportHtml() {
           strings,
           lang: locale,
           classroomUrl,
+          ...(noApiMode && includeNarration
+            ? { browserSpeech: { lang: courseSpeechLocale(stage.languageDirective) ?? locale } }
+            : {}),
           includeNarration,
           useExporterSdk: useSdk,
           // Too large for one file: the page plus its media folders, zipped.
@@ -179,7 +185,7 @@ export function useExportHtml() {
         setExportBusy('html', false);
       }
     },
-    [t, locale, useSdk],
+    [t, locale, useSdk, noApiMode],
   );
 
   return { exporting, exportStandaloneHtml };

@@ -268,6 +268,8 @@ export type LectureNoteItem =
   | {
       kind: 'speech';
       text: string;
+      /** Name of the student who speaks the line; absent for the teacher. */
+      speaker?: string;
       actionIndex: number;
       actionId: string;
       actionType: string;

@@ -20,6 +20,7 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { useNearViewport } from '@/lib/hooks/use-near-viewport';
 import type { SceneType, SlideContent, InteractiveContent } from '@/lib/types/stage';
 import { PENDING_SCENE_ID } from '@/lib/store/stage';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { PageRail } from './page-rail';
 
 interface SceneSidebarProps {
@@ -40,6 +41,7 @@ export function SceneSidebar({
     useStageStore();
   const failedOutlines = useStageStore.use.failedOutlines();
   const generationInterrupted = useStageStore.use.generationInterrupted();
+  const noApiMode = useNoApiMode();
   const viewportSize = useCanvasStore.use.viewportSize();
   const viewportRatio = useCanvasStore.use.viewportRatio();
 
@@ -269,9 +271,11 @@ export function SceneSidebar({
           (() => {
             const outline = generatingOutlines[0];
             const isFailed =
-              generationInterrupted || failedOutlines.some((f) => f.id === outline.id);
+              !noApiMode &&
+              (generationInterrupted || failedOutlines.some((f) => f.id === outline.id));
             const isRetrying = retryingOutlineId === outline.id;
-            const isPaused = generationStatus === 'paused';
+            // Scenes come from outside the app: nothing here is in progress.
+            const isPaused = noApiMode || generationStatus === 'paused';
             const isActive = currentSceneId === PENDING_SCENE_ID;
 
             return (
@@ -376,7 +380,11 @@ export function SceneSidebar({
                           )}
                         />
                         <span className="text-[9px] font-medium text-gray-400 dark:text-gray-500 mt-0.5">
-                          {isPaused ? t('stage.paused') : t('stage.generating')}
+                          {noApiMode
+                            ? t('noApiMode.pendingTitle')
+                            : isPaused
+                              ? t('stage.paused')
+                              : t('stage.generating')}
                         </span>
                       </>
                     )}

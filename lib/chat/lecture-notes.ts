@@ -14,7 +14,11 @@ const LECTURE_NOTE_ACTION_TYPES = new Set([
   'widget_reveal',
 ]);
 
-export function buildLectureNotes(scenes: readonly Scene[]): LectureNoteEntry[] {
+export function buildLectureNotes(
+  scenes: readonly Scene[],
+  /** Name of a line's speaker when it is not the teacher. */
+  speakerName?: (agentId: string) => string | undefined,
+): LectureNoteEntry[] {
   return scenes
     .filter((scene) => scene.actions && scene.actions.length > 0)
     .map((scene) => ({
@@ -30,10 +34,12 @@ export function buildLectureNotes(scenes: readonly Scene[]): LectureNoteEntry[] 
             actionType: action.type,
           };
           if (action.type === 'speech') {
+            const speaker = action.agentId ? speakerName?.(action.agentId) : undefined;
             return {
               ...base,
               kind: 'speech',
               text: action.text,
+              ...(speaker ? { speaker } : {}),
             };
           }
           return {

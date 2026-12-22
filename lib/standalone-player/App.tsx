@@ -149,7 +149,7 @@ export function App({ data }: { data: PlayerData }) {
     (action: NavigationAction) => goTo(applyNavigation(index, action, count)),
     [goTo, index, count],
   );
-  const playback = usePlayback(scenes, index, goTo);
+  const playback = usePlayback(scenes, index, goTo, data.config.browserSpeech);
   const { mode, started, view } = playback.state;
   const [captionsOn, setCaptionsOn] = useState(true);
   const mainRef = useRef<HTMLElement>(null);
@@ -315,7 +315,9 @@ export function App({ data }: { data: PlayerData }) {
               />
             )}
           </main>
-          {captionsOn && mode !== 'idle' && <CaptionBar text={view.caption ?? ''} />}
+          {captionsOn && mode !== 'idle' && (
+            <CaptionBar text={view.caption ?? ''} speaker={view.speaker} />
+          )}
         </div>
 
         {listOpen && (

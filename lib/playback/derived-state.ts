@@ -27,6 +27,8 @@ export interface PlaybackRawState {
   idleText: string | null;
   /** Whether the speaking agent is a student (not teacher). Provided by caller. */
   speakingStudent: boolean;
+  /** Whether the scripted line on screen (lecture or idle text) is a student's. */
+  lectureStudent?: boolean;
   /** Active session type — stays set between agent-loop turns (cleared only by doSessionCleanup). */
   sessionType: string | null;
 }
@@ -88,6 +90,7 @@ export function computePlaybackView(raw: PlaybackRawState): PlaybackView {
     playbackCompleted,
     idleText,
     speakingStudent,
+    lectureStudent = false,
     sessionType,
   } = raw;
 
@@ -156,7 +159,7 @@ export function computePlaybackView(raw: PlaybackRawState): PlaybackView {
   } else if (isCueUser) {
     activeRole = null;
   } else if (lectureSpeech) {
-    activeRole = 'teacher';
+    activeRole = lectureStudent ? 'agent' : 'teacher';
   } else {
     activeRole = null;
   }
@@ -176,7 +179,7 @@ export function computePlaybackView(raw: PlaybackRawState): PlaybackView {
   } else if (isCueUser) {
     bubbleRole = null;
   } else if (lectureSpeech || idleText) {
-    bubbleRole = 'teacher';
+    bubbleRole = lectureStudent ? 'agent' : 'teacher';
   } else {
     bubbleRole = null;
   }

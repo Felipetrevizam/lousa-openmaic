@@ -3883,5 +3883,21 @@
     "me": "Eu",
     "listening": "Ouvindo",
     "whiteboardTitle": "Quadro da aula"
+  },
+  "noApiMode": {
+    "copy": "Copiar comando",
+    "copied": "Comando copiado",
+    "homeTitle": "Crie sua aula no Claude Code",
+    "homeBody": "Abra o Claude Code e use o comando abaixo com o seu material. A aula aparece aqui quando ficar pronta.",
+    "homeExample": "capítulo.pdf, nível graduação, 40 minutos",
+    "askTitle": "Pergunte no Claude Code",
+    "askBody": "Neste modo, a conversa ao vivo não acontece aqui. Copie o comando, troque o final pela sua pergunta e envie no Claude Code.",
+    "askExample": "sua pergunta",
+    "notGraded": "Sem correção",
+    "gradeBody": "As respostas discursivas não são corrigidas aqui. Copie o comando e envie no Claude Code para receber a nota e a explicação dos erros.",
+    "objectiveScore": "Só as questões objetivas",
+    "projectBody": "Projetos precisam de um modelo ao vivo e não funcionam neste modo.",
+    "pendingTitle": "Cena ainda não escrita",
+    "pendingBody": "Se o Claude Code ainda está escrevendo a aula, recarregue a página daqui a pouco. Se ele parou, use este comando para continuar."
   }
 }

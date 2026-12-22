@@ -3883,5 +3883,21 @@
     "me": "나",
     "listening": "청강 중",
     "whiteboardTitle": "수업 화이트보드"
+  },
+  "noApiMode": {
+    "copy": "명령 복사",
+    "copied": "명령이 복사됨",
+    "homeTitle": "Claude Code에서 수업 만들기",
+    "homeBody": "Claude Code를 열고 자료와 함께 아래 명령을 사용하세요. 수업이 준비되면 여기에 표시됩니다.",
+    "homeExample": "3장.pdf, 대학 수준, 40분",
+    "askTitle": "Claude Code에서 질문하기",
+    "askBody": "이 모드에서는 여기서 실시간 대화를 할 수 없습니다. 명령을 복사하고 끝부분을 질문으로 바꿔 Claude Code에 보내세요.",
+    "askExample": "질문 내용",
+    "notGraded": "채점 안 됨",
+    "gradeBody": "서술형 답안은 여기서 채점되지 않습니다. 명령을 복사해 Claude Code에 보내면 점수와 오답 설명을 받을 수 있습니다.",
+    "objectiveScore": "객관식 문항만",
+    "projectBody": "프로젝트에는 실시간 모델이 필요하므로 이 모드에서는 작동하지 않습니다.",
+    "pendingTitle": "아직 작성되지 않은 장면",
+    "pendingBody": "Claude Code가 아직 수업을 작성 중이면 잠시 후 페이지를 새로 고치세요. 중단되었다면 이 명령으로 계속하세요."
   }
 }

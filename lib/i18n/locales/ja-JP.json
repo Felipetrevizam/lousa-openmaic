@@ -3883,5 +3883,21 @@
     "me": "自分",
     "listening": "聴講中",
     "whiteboardTitle": "授業ホワイトボード"
+  },
+  "noApiMode": {
+    "copy": "コマンドをコピー",
+    "copied": "コマンドをコピーしました",
+    "homeTitle": "Claude Code で授業を作成",
+    "homeBody": "Claude Code を開き、教材と一緒に下のコマンドを使ってください。完成した授業はここに表示されます。",
+    "homeExample": "第3章.pdf、大学レベル、40分",
+    "askTitle": "Claude Code で質問",
+    "askBody": "このモードでは、ここでライブ会話はできません。コマンドをコピーし、末尾を質問に置き換えて Claude Code で送信してください。",
+    "askExample": "あなたの質問",
+    "notGraded": "未採点",
+    "gradeBody": "記述式の回答はここでは採点されません。コマンドをコピーして Claude Code で送信すると、点数と間違いの解説が得られます。",
+    "objectiveScore": "選択問題のみ",
+    "projectBody": "プロジェクトにはライブモデルが必要なため、このモードでは利用できません。",
+    "pendingTitle": "このシーンはまだ書かれていません",
+    "pendingBody": "Claude Code が授業を書いている途中なら、少し待ってからページを再読み込みしてください。止まっている場合は、このコマンドで続けられます。"
   }
 }

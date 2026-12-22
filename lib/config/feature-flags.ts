@@ -148,3 +148,13 @@ export function isPptxImportEnabled(): boolean {
 export function isExporterSdkEnabled(): boolean {
   return readBoolean(process.env.OPENMAIC_ENABLE_EXPORTER_SDK);
 }
+
+/**
+ * No-API mode: the deployment runs without any model provider. Lessons are
+ * written outside the app (the `lousa` plugin in Claude Code), and features
+ * that need a live model point there instead. Default OFF. Server-only; the
+ * root layout hands it to the client.
+ */
+export function isNoApiModeEnabled(): boolean {
+  return readBoolean(process.env.OPENMAIC_NO_API_MODE);
+}

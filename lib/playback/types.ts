@@ -34,7 +34,8 @@ export interface PlaybackEngineCallbacks {
   beforeSpeech?: () => void;
   onModeChange?: (mode: EngineMode) => void;
   onSceneChange?: (sceneId: string) => void;
-  onSpeechStart?: (text: string) => void;
+  /** `agentId`: the character who speaks the line; absent for the teacher. */
+  onSpeechStart?: (text: string, agentId?: string) => void;
   onSpeechEnd?: () => void;
   onTextDelta?: (content: string) => void;
   onSpeakerChange?: (role: string) => void;
@@ -59,6 +60,18 @@ export interface PlaybackEngineCallbacks {
 
   /** Check if a given agent is in the user's selected list (for skipping discussion actions) */
   isAgentSelected?: (agentId: string) => boolean;
+
+  /** Discussions need a live model; true passes over them (no-API mode). */
+  skipDiscussions?: () => boolean;
+
+  /** Language of the narration when the text itself gives none; defaults to the interface's. */
+  getSpeechLocale?: () => string | undefined;
+
+  /**
+   * Browser speech that ends without ever starting (no voice installed) keeps
+   * the reading time of its line when true, instead of racing on.
+   */
+  paceUnspokenLines?: () => boolean;
 
   /** Get current playback speed multiplier (e.g. 1, 1.5, 2) */
   getPlaybackSpeed?: () => number;

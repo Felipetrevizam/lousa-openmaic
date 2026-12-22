@@ -86,6 +86,7 @@ export function actionsToManifest(
       const {
         audioId,
         audioUrl: _legacyAudioUrl,
+        agentId,
         ...rest
       } = speech as SpeechAction & {
         audioUrl?: string;
@@ -93,9 +94,12 @@ export function actionsToManifest(
       const audioRef =
         (audioId ? audioIdToPath.get(audioId) : undefined) ??
         (_legacyAudioUrl ? audioUrlToPath.get(_legacyAudioUrl) : undefined);
+      // The speaker travels as an index: an import gives the agents new ids.
+      const agentIndex = agentId ? agentIdToIndex.get(agentId) : undefined;
       return {
         ...rest,
         ...(audioRef ? { audioRef } : {}),
+        ...(agentIndex !== undefined ? { agentIndex } : agentId ? { agentId } : {}),
       } as ManifestAction;
     }
     if (action.type === 'discussion') {

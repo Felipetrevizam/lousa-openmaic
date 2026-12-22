@@ -382,6 +382,7 @@ export function actionsToManifest(
       const {
         audioId,
         audioUrl: _legacyAudioUrl,
+        agentId,
         ...rest
       } = speech as SpeechAction & {
         audioUrl?: string;
@@ -389,9 +390,12 @@ export function actionsToManifest(
       const audioRef =
         (audioId ? audioIdToPath.get(audioId) : undefined) ??
         (_legacyAudioUrl ? audioUrlToPath.get(_legacyAudioUrl) : undefined);
+      // The speaker travels as an index: an import gives the agents new ids.
+      const agentIndex = agentId ? agentIdToIndex.get(agentId) : undefined;
       return {
         ...rest,
         ...(audioRef ? { audioRef } : {}),
+        ...(agentIndex !== undefined ? { agentIndex } : agentId ? { agentId } : {}),
       } as ManifestAction;
     }
     if (action.type === 'discussion') {
@@ -414,12 +418,22 @@ interface RewriteManifestActionOptions {
   fallbackDiscussionAgentIndex?: number;
 }
 
+/** A speech line with its portable speaker index replaced by the imported agent's id. */
+function withSpeakerId(action: ManifestAction, agentId: string | undefined): ManifestAction {
+  const { agentIndex: _agentIndex, ...rest } = action;
+  return { ...rest, ...(agentId ? { agentId } : {}) };
+}
+
 export function rewriteAudioRefsToIds(
   actions: ManifestAction[],
   audioRefMap: ReadonlyMap<string, unknown> | Readonly<Record<string, unknown>>,
   options: RewriteManifestActionOptions = {},
 ): Action[] {
-  return actions.map((action) => {
+  return actions.map((entry) => {
+    const action =
+      entry.type === 'speech' && typeof entry.agentIndex === 'number'
+        ? withSpeakerId(entry, options.agentIds?.[entry.agentIndex])
+        : entry;
     if (action.type === 'speech' && 'audioRef' in action) {
       const { audioRef, ...rest } = action;
       const mapped =

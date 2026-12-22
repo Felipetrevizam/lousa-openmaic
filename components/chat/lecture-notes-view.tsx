@@ -178,6 +178,7 @@ export function LectureNotesView({
                       kind: 'speech';
                       inlineActions: string[];
                       text: string;
+                      speaker?: string;
                       actionIndex: number;
                       actionId: string;
                     }
@@ -208,6 +209,7 @@ export function LectureNotesView({
                       kind: 'speech',
                       inlineActions: pendingInline,
                       text: item.text,
+                      speaker: item.speaker,
                       actionIndex: item.actionIndex,
                       actionId: item.actionId,
                     });
@@ -253,6 +255,9 @@ export function LectureNotesView({
                         if (!cfg) return null;
                         return <InlineActionIcon key={j} icon={cfg.Icon} style={cfg.style} />;
                       })}
+                      {isSpeech && row.speaker && (
+                        <span className="font-semibold">{row.speaker}: </span>
+                      )}
                       {isSpeech ? row.text : null}
                     </>
                   );

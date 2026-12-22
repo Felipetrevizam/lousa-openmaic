@@ -115,6 +115,9 @@ import {
   getSlideElementTypeLabel,
 } from '@/components/canvas/slide-element-pick-overlay';
 import { shouldClearDraftElementReference } from '@/components/chat/element-reference-receipt';
+import { NoApiAskDialog } from '@/components/no-api-mode/ask-dialog';
+import { courseSpeechLocale } from '@/lib/no-api-mode/course-locale';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 
 /** The pause before the end state, the same as between two pages on autoplay. */
 const COURSE_END_GAP_MS = 1500;
@@ -254,7 +257,12 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     // PlaybackEngine state
     const [engineMode, setEngineMode] = useState<EngineMode>('idle');
     const [playbackCompleted, setPlaybackCompleted] = useState(false); // Distinguishes "never played" idle from "finished" idle
+    // No-API mode: a question is asked in Claude Code, so the dialog with the
+    // command takes the place of every way into a live conversation.
+    const noApiMode = useNoApiMode();
+    const [noApiAskOpen, setNoApiAskOpen] = useState(false);
     const [lectureSpeech, setLectureSpeech] = useState<string | null>(null); // From PlaybackEngine (lecture)
+    const [lectureAgentId, setLectureAgentId] = useState<string | null>(null); // Who speaks it
     const [currentPlaybackActionIndex, setCurrentPlaybackActionIndex] = useState<number | null>(0);
     const [liveSpeech, setLiveSpeech] = useState<string | null>(null); // From buffer (discussion/QA)
     const [speechProgress, setSpeechProgress] = useState<number | null>(null); // StreamBuffer reveal progress (0–1)
@@ -526,10 +534,15 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
 
     /** Full scene reset (scene switch) — resetLiveState + lecture/visual state */
     const resetSceneState = useCallback(
-      (initial?: { actionIndex?: number | null; lectureSpeech?: string | null }) => {
+      (initial?: {
+        actionIndex?: number | null;
+        lectureSpeech?: string | null;
+        lectureAgentId?: string | null;
+      }) => {
         resetLiveState();
         setPlaybackCompleted(false);
         setLectureSpeech(initial?.lectureSpeech ?? null);
+        setLectureAgentId(initial?.lectureAgentId ?? null);
         updateCurrentPlaybackActionIndex(initial?.actionIndex ?? 0);
         setSpeechProgress(null);
         setShowEndFlash(false);
@@ -840,6 +853,10 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           actionIndex: savedResumeActionIndex,
           lectureSpeech:
             savedResumeAction?.type === 'speech' ? (savedResumeAction as SpeechAction).text : null,
+          lectureAgentId:
+            savedResumeAction?.type === 'speech'
+              ? (savedResumeAction as SpeechAction).agentId
+              : null,
         });
 
         // A slide scene with no actions is still playable: the engine dwells on it
@@ -900,8 +917,9 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           onSceneChange: (_sceneId) => {
             // Scene change handled by engine
           },
-          onSpeechStart: (text) => {
+          onSpeechStart: (text, agentId) => {
             setLectureSpeech(text);
+            setLectureAgentId(agentId ?? null);
             // Add to lecture session with incrementing index for dedup
             // Chat area pacing is handled by the StreamBuffer (onTextReveal)
             if (lectureSessionIdRef.current) {
@@ -989,6 +1007,12 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             const ids = useSettingsStore.getState().selectedAgentIds;
             return ids.includes(agentId);
           },
+          skipDiscussions: () => noApiMode,
+          paceUnspokenLines: () => noApiMode,
+          getSpeechLocale: () =>
+            noApiMode
+              ? courseSpeechLocale(useStageStore.getState().stage?.languageDirective)
+              : undefined,
           getPlaybackSpeed: () => useSettingsStore.getState().playbackSpeed || 1,
           onComplete: () => {
             // lectureSpeech intentionally NOT cleared — last sentence stays visible
@@ -1087,6 +1111,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
                 const action = currentScene.actions?.[savedResumeActionIndex];
                 if (action?.type === 'speech') {
                   setLectureSpeech(action.text);
+                  setLectureAgentId(action.agentId ?? null);
                 }
               });
           }
@@ -1167,11 +1192,16 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     );
 
     // First speech text for idle display (extracted here for playbackView)
-    const firstSpeechText = useMemo(
-      () =>
-        currentScene?.actions?.find((a): a is SpeechAction => a.type === 'speech')?.text ?? null,
+    const firstSpeech = useMemo(
+      () => currentScene?.actions?.find((a): a is SpeechAction => a.type === 'speech'),
       [currentScene],
     );
+    const firstSpeechText = firstSpeech?.text ?? null;
+    // The student who speaks the scripted line on screen; null for the teacher.
+    const lectureSpeakerId = useMemo(() => {
+      const id = lectureSpeech ? lectureAgentId : firstSpeech?.agentId;
+      return id && participants.some((p) => p.id === id && p.role === 'student') ? id : null;
+    }, [firstSpeech, lectureAgentId, lectureSpeech, participants]);
 
     // Whether the speaking agent is a student (for bubble role derivation)
     const speakingStudentFlag = useMemo(() => {
@@ -1196,6 +1226,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           playbackCompleted,
           idleText: firstSpeechText,
           speakingStudent: speakingStudentFlag,
+          lectureStudent: !!lectureSpeakerId,
           sessionType: chatSessionType,
         }),
       [
@@ -1211,6 +1242,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         playbackCompleted,
         firstSpeechText,
         speakingStudentFlag,
+        lectureSpeakerId,
         chatSessionType,
       ],
     );
@@ -1510,7 +1542,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       ? scenes.length
       : scenes.findIndex((s) => s.id === currentSceneId);
     const totalScenesCount = scenes.length + (hasNextPending ? 1 : 0);
-    const showElementReference = coursewareReferenceEnabled && mode === 'playback';
+    const showElementReference = coursewareReferenceEnabled && !noApiMode && mode === 'playback';
     const canPickSlideElement = Boolean(
       showElementReference &&
       !whiteboardOpen &&
@@ -1568,6 +1600,10 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     );
 
     const canSendReferencedMessage = useCallback(() => {
+      if (noApiMode) {
+        setNoApiAskOpen(true);
+        return false;
+      }
       const reference = draftElementReferenceRef.current?.reference;
       if (reference?.kind !== 'whiteboard_element') return true;
       const canvas = useCanvasStore.getState();
@@ -1582,7 +1618,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         return true;
       toast.info(t('chat.elementReference.whiteboardChanged'));
       return false;
-    }, [t]);
+    }, [noApiMode, t]);
 
     useEffect(() => {
       if (!elementPickActive || !canPickInteractiveComponent) return;
@@ -1765,6 +1801,12 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       [currentPlaybackActionIndex, currentScene?.actions, currentSceneId],
     );
 
+    const openNoApiAsk = useCallback(() => {
+      const engine = engineRef.current;
+      if (engine?.getMode() === 'playing') void handlePlayPause();
+      setNoApiAskOpen(true);
+    }, [handlePlayPause]);
+
     const handleJumpToAction = useCallback(
       async (sceneId: string, actionIndex: number) => {
         const engine = engineRef.current;
@@ -1777,6 +1819,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         const action = currentScene.actions?.[actionIndex];
         if (action?.type === 'speech') {
           setLectureSpeech(action.text);
+          setLectureAgentId(action.agentId ?? null);
         }
       },
       [currentScene, currentSceneId, updateCurrentPlaybackActionIndex],
@@ -2214,6 +2257,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
                       : undefined
                 }
                 speakingAgentId={speakingAgentId}
+                lectureSpeakerId={lectureSpeakerId}
                 speechProgress={speechProgress}
                 showEndFlash={showEndFlash}
                 endFlashSessionType={endFlashSessionType}
@@ -2225,6 +2269,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
                 softCloseDeadline={softCloseDeadline}
                 isTopicPending={isTopicPending}
                 canSendMessage={canSendReferencedMessage}
+                onLiveChatUnavailable={noApiMode ? openNoApiAsk : undefined}
                 onMessageSend={async (msg, attribution) => {
                   const draft = showElementReference ? draftElementReferenceRef.current : null;
                   const elementReferenceSnapshot: ElementReferenceSendSnapshot | undefined = draft
@@ -2486,6 +2531,15 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           <>
             <div className="mobile-classroom-composer" ref={setMobileComposerHost} />
           </>
+        )}
+
+        {noApiMode && (
+          <NoApiAskDialog
+            open={noApiAskOpen}
+            onOpenChange={setNoApiAskOpen}
+            stageId={stage?.id}
+            container={isPresenting ? stageRef.current : undefined}
+          />
         )}
 
         {/* Scene switch confirmation dialog */}

@@ -3883,5 +3883,21 @@
     "me": "我",
     "listening": "旁聽中",
     "whiteboardTitle": "課堂白板"
+  },
+  "noApiMode": {
+    "copy": "複製指令",
+    "copied": "指令已複製",
+    "homeTitle": "在 Claude Code 中建立課程",
+    "homeBody": "開啟 Claude Code，對你的教材使用下方指令。課程完成後會顯示在這裡。",
+    "homeExample": "第三章.pdf，大學程度，40 分鐘",
+    "askTitle": "在 Claude Code 中提問",
+    "askBody": "此模式下這裡沒有即時對話。請複製指令，把結尾換成你的問題，然後在 Claude Code 中送出。",
+    "askExample": "你的問題",
+    "notGraded": "未評分",
+    "gradeBody": "簡答題不會在這裡評分。複製指令並在 Claude Code 中送出，即可獲得分數和錯誤講解。",
+    "objectiveScore": "僅客觀題",
+    "projectBody": "專案需要即時模型，在此模式下無法使用。",
+    "pendingTitle": "此場景尚未編寫",
+    "pendingBody": "如果 Claude Code 仍在編寫課程，請稍後重新整理頁面。如果已經停止，請用此指令繼續。"
   }
 }

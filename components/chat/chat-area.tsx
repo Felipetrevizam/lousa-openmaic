@@ -16,7 +16,11 @@ import type { Action } from '@/lib/types/action';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useStageStore } from '@/lib/store';
+import { CommandLine } from '@/components/no-api-mode/command-line';
+import { questionCommand } from '@/lib/no-api-mode/commands';
+import { useNoApiMode } from '@/lib/no-api-mode/provider';
 import { buildLectureNotes } from '@/lib/chat/lecture-notes';
+import { useAgentRegistry } from '@/lib/orchestration/registry/store';
 import { PanelRightClose, BookOpen, MessageSquare } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
@@ -187,7 +191,16 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
     }, []);
 
     // Derive lecture notes directly from scenes — updates reactively as scenes stream in.
-    const lectureNotes = useMemo(() => buildLectureNotes(scenes), [scenes]);
+    const noApiMode = useNoApiMode();
+    const agentsRecord = useAgentRegistry((s) => s.agents);
+    const lectureNotes = useMemo(
+      () =>
+        buildLectureNotes(scenes, (agentId) => {
+          const agent = agentsRecord[agentId];
+          return agent && agent.role !== 'teacher' ? agent.name : undefined;
+        }),
+      [agentsRecord, scenes],
+    );
 
     // Filter out lecture sessions for the Chat tab
     const chatSessions = useMemo(() => sessions.filter((s) => s.type !== 'lecture'), [sessions]);
@@ -467,7 +480,20 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
                   mobile && 'overscroll-contain [overflow-anchor:none]',
                 )}
               >
-                {chatSessions.length === 0 ? (
+                {chatSessions.length === 0 && noApiMode ? (
+                  <div className="space-y-3 p-4 text-sm">
+                    <p className="font-semibold">{t('noApiMode.askTitle')}</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t('noApiMode.askBody')}
+                    </p>
+                    <CommandLine
+                      command={questionCommand(
+                        useStageStore.getState().stage?.id,
+                        t('noApiMode.askExample'),
+                      )}
+                    />
+                  </div>
+                ) : chatSessions.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6 opacity-50">
                     <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-3 text-gray-300 dark:text-gray-600">
                       <MessageSquare className="w-6 h-6" />
