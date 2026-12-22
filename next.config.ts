@@ -1,6 +1,13 @@
 import type { NextConfig } from 'next';
 import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 
+/**
+ * Off by default; docker-compose.lousa.yml sets it. The same app, built in
+ * memory an ordinary Docker VM has: no type check (CI runs it), no compiler
+ * cache on disk (an image build discards it) and no source maps.
+ */
+const lowMemoryBuild = process.env.OPENMAIC_LOW_MEMORY_BUILD === 'true';
+
 const nextConfig: NextConfig = {
   // Keep Next dev from creating or rewriting repository agent instructions.
   agentRules: false,
@@ -35,6 +42,7 @@ const nextConfig: NextConfig = {
   },
   typescript: {
     tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json',
+    ignoreBuildErrors: lowMemoryBuild,
   },
   transpilePackages: ['mathml2omml', 'pptxgenjs', '@openmaic/importer'],
   // These agent packages do a runtime `import(specifier)` with a computed
@@ -76,6 +84,10 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     proxyClientMaxBodySize: '200mb',
+    ...(lowMemoryBuild && {
+      turbopackFileSystemCacheForBuild: false,
+      turbopackSourceMaps: false,
+    }),
   },
   async headers() {
     const extraAncestors = process.env.ALLOWED_FRAME_ANCESTORS?.trim();

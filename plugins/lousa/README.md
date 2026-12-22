@@ -11,6 +11,8 @@ Plugin que gera aulas interativas no [OpenMAIC](https://github.com/THU-MAIC/Open
 
 Gerar uma aula consome o limite de uso do seu plano. O padrão é no máximo 10 cenas.
 
+Para instalar o aplicativo e o plugin do zero, siga o [guia completo](../../README-lousa.md) ([English](../../README-lousa.en.md)).
+
 ## Requisitos
 
 - OpenMAIC no ar neste computador, com banco de dados e `OWNER_SINGLE_USER=true`.

@@ -1,0 +1,58 @@
+# Lousa: the app and its database on this computer, in no-API mode.
+#
+#   docker compose -f docker-compose.lousa.yml up -d --build --wait
+#
+# The same command works in macOS, Windows and Linux shells. It needs no
+# .env.local and no API key, and returns once the app answers. Guide:
+# README-lousa.md (Portuguese), README-lousa.en.md (English).
+#
+# It is a Compose project of its own, `lousa`, so its containers and volumes
+# never mix with those of a `docker compose up` stack from the same checkout.
+# The app service is written out instead of extending docker-compose.yml, whose
+# service requires a .env.local file.
+name: lousa
+
+services:
+  openmaic:
+    build:
+      context: .
+      args:
+        - ALPINE_MIRROR=${ALPINE_MIRROR:-}
+        - NPM_REGISTRY=${NPM_REGISTRY:-}
+        # Same app, built in much less memory: see next.config.ts.
+        - OPENMAIC_LOW_MEMORY_BUILD=true
+    # Loopback only, and not configurable here: every request is the same
+    # single owner, and there is no access code. When OPENMAIC_PORT changes,
+    # the plugin needs the matching LOUSA_URL.
+    ports:
+      - '127.0.0.1:${OPENMAIC_PORT:-3000}:3000'
+    env_file:
+      # The bundled DATABASE_URL and OWNER_SINGLE_USER=true.
+      - docker-compose.defaults.env
+    environment:
+      - OPENMAIC_NO_API_MODE=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # `--wait` waits for this, so the command ends when the app can be opened.
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    volumes:
+      - openmaic-data:/app/data
+    restart: unless-stopped
+    # Must stay above OPENMAIC_AGENT_RUNTIME_STOP_TIMEOUT_MS (see
+    # docker-compose.defaults.env).
+    stop_grace_period: 30s
+
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+
+volumes:
+  openmaic-data:
+  openmaic-postgres:

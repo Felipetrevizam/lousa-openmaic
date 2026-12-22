@@ -1,3 +1,6 @@
+> [!NOTE]
+> This is **Lousa**, an independent fork of [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) that also runs without an API key and works with Claude Code. Start here: [Português](README-lousa.md) · [English](README-lousa.en.md). Not affiliated with THU-MAIC or Anthropic. What follows is the original OpenMAIC README.
+
 <!-- <p align="center">
   <img src="assets/logo-horizontal.png" alt="OpenMAIC" width="420"/>
 </p> -->
